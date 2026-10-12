@@ -1,17 +1,19 @@
 const $ = s => document.querySelector(s);
 const grid = $('#grid');
 let S = newBoard('Nástěnka 1'), ALL = { boards: [S], active: S.id, trash: [] }, undo = [], dir = '', flashIdx = -1, from = -1, tt;
-const N = () => S.cols * S.rows;
+// počet řádků se dopočítává: řádky obsazených polí + vždy jeden volný řádek navíc (nejméně 2)
+const rowsOf = b => { let last = -1; b.cells.forEach((c, i) => { if (c) last = i; }); return Math.max(2, Math.ceil((last + 1) / b.cols) + 1); };
+const N = () => S.cols * rowsOf(S);
 const url = f => (dir.startsWith('/') ? 'file://' : 'file:///') + dir.replace(/\\/g, '/') + '/' + encodeURIComponent(f);
 
-function newBoard(name) { return { id: Date.now(), name, cols: 3, rows: 2, gap: 8, fit: 'contain', cells: [], arrows: [] }; }
+function newBoard(name) { return { id: Date.now(), name, cols: 3, rows: 2, gap: 8, cw: 0, ch: 0, fit: 'contain', cells: [], arrows: [] }; }
 function persist() { api.save(ALL); }
 function commit() { persist(); render(); }
 function setActive(id) { ALL.active = id; S = ALL.boards.find(b => b.id === id) || ALL.boards[0]; ALL.active = S.id; cancelLink(); closePop(); sync(); }
-function snap() { undo.push(JSON.stringify({ b: ALL.boards, t: ALL.trash })); if (undo.length > 50) undo.shift(); }
-function doUndo() { if (!undo.length) return toast('Není co vracet'); const o = JSON.parse(undo.pop()); ALL.boards = o.b; ALL.trash = o.t; setActive(ALL.active); commit(); }
+function snap() { undo.push(JSON.stringify({ b: ALL.boards, t: ALL.trash, g: ALL.tags })); if (undo.length > 50) undo.shift(); }
+function doUndo() { if (!undo.length) return toast('Není co vracet'); const o = JSON.parse(undo.pop()); ALL.boards = o.b; ALL.trash = o.t; if (o.g) ALL.tags = o.g; setActive(ALL.active); commit(); if (!$('#set').hidden && !$('.spane[data-s=tags]').hidden) renderTagsPane(); }
 function pad() { while (S.cells.length < N()) S.cells.push(null); }
-function sync() { $('#cols').value = S.cols; $('#rows').value = S.rows; $('#gap').value = S.gap; $('#fit').value = S.fit; }
+function sync() { $('#cols').value = S.cols; $('#gap').value = S.gap; $('#cw').value = S.cw || 0; $('#ch').value = S.ch || 0; $('#fit').value = S.fit; }
 
 function toast(msg, btn, fn) {
   const t = $('#toast'); t.textContent = msg + ' ';
@@ -20,10 +22,14 @@ function toast(msg, btn, fn) {
 }
 
 // Nový snímek: první volná buňka (zleva doprava, shora dolů); jinak nejstarší nezamknutý.
+let TARGET = -1;   // pole, do kterého se vkládá obrázek kliknutím na ikonu v prázdném poli
 function place(file) {
   pad(); snap();
   const vis = S.cells.slice(0, N());
-  let i = vis.findIndex(x => !x);
+  let i = -1;
+  if (TARGET >= 0 && TARGET < vis.length && !vis[TARGET]) i = TARGET;
+  TARGET = -1;
+  if (i < 0) i = vis.findIndex(x => !x);
   if (i < 0) {
     let old = -1;
     vis.forEach((x, k) => { if (!x.locked && (old < 0 || x.t < vis[old].t)) old = k; });
@@ -38,19 +44,27 @@ function place(file) {
 
 function render() {
   pad();
-  grid.style.gridTemplateColumns = `repeat(${S.cols},1fr)`;
-  grid.style.gridTemplateRows = `repeat(${S.rows},1fr)`;
+  grid.style.gridTemplateColumns = S.cw ? `repeat(${S.cols},${S.cw}px)` : `repeat(${S.cols},1fr)`;   // pevná velikost pole => posuvník
+  grid.style.gridTemplateRows = S.ch ? `repeat(${rowsOf(S)},${S.ch}px)` : `repeat(${rowsOf(S)},calc((100% - ${S.gap}px) / 2))`;   // pevná výška, nebo dva řádky vyplní okno (další řádky se přidávají a nástěnka se posouvá)
   grid.style.gap = S.gap + 'px';
   grid.innerHTML = '';
   for (let i = 0; i < N(); i++) {
     const c = S.cells[i], d = document.createElement('div');
     d.className = 'cell' + (c ? '' : ' empty') + (c && c.locked ? ' locked' : '') + (i === flashIdx ? ' flash' : '') + (c && !matchQ(c) ? ' dim' : '');
     d.dataset.i = i;
+    if (!c) d.innerHTML = `<div class="addbtns"><button data-a="addf" title="Vložit sem obrázek ze souboru…">${IC['folder-open']}</button><button data-a="addp" title="Vložit sem obrázek ze schránky">${IC['clipboard-paste']}</button></div>`;
     if (c) {
-      d.draggable = !c.locked; d.dataset.id = c.id; const z = c.z || { s: 1, x: 0, y: 0 };
-      d.innerHTML = `<img src="${url(c.view || c.file)}" style="object-fit:${S.fit};transform:translate(${z.x}px,${z.y}px) scale(${z.s})" draggable="false"><div class="bar"><button data-a="lock" title="Zamknout / odemknout">${c.locked ? IC.lock : IC['lock-open']}</button><button data-a="max" title="Zvětšit přes celé okno (Esc = zpět)">${IC['move-diagonal']}</button><button data-a="edit" title="Upravit / anotovat (QA) – nebo dvojklik na obrázek">${IC['square-pen']}</button><button data-a="info" title="Název, poznámka, štítky">${IC.info}</button><button data-a="link" title="Spojit šipkou s jiným obrázkem">${IC['arrow-big-right-dash']}</button><button data-a="cmp" title="Porovnat s jiným snímkem">${IC['arrow-right-left']}</button><button data-a="copy" title="Kopírovat obrázek do schránky">${IC.copy}</button>${saveBtns()}<button data-a="del" title="Smazat">${IC.trash}</button></div>${capHtml(c)}`;
+      d.draggable = !c.locked; d.dataset.id = c.id;
+      d.innerHTML = `<img src="${url(c.view || c.file)}" style="object-fit:contain" draggable="false"><div class="miss">Soubor se ještě synchronizuje…</div><div class="bar"><button data-a="lock" title="Zamknout / odemknout">${c.locked ? IC.lock : IC['lock-open']}</button><button data-a="max" title="Zvětšit přes celé okno (Esc = zpět)">${IC['move-diagonal']}</button><button data-a="edit" title="Upravit / anotovat (QA) – nebo dvojklik na obrázek">${IC['square-pen']}</button><button data-a="info" title="Název, poznámka, štítky">${IC.info}</button><button data-a="link" title="Spojit šipkou s jiným obrázkem">${IC['arrow-big-right-dash']}</button><button data-a="cmp" title="Porovnat s jiným snímkem">${IC['arrow-right-left']}</button><button data-a="copy" title="Kopírovat obrázek do schránky">${IC.copy}</button>${saveBtns()}<button data-a="del" title="Smazat">${IC.trash}</button></div>${capHtml(c)}`;
     }
     grid.appendChild(d);
+    if (c) {
+      const im = d.querySelector('img');
+      if (im.complete && im.naturalWidth) applyCell(d); else im.addEventListener('load', () => applyCell(d), { once: true });
+      // soubor ještě není na tomto počítači (OneDrive ho stahuje): ukázat zástupný text a zkusit to znovu
+      im.addEventListener('error', () => { d.classList.add('missing'); const n = (im._r = (im._r || 0) + 1); if (n <= 30) setTimeout(() => { if (im.isConnected) im.src = url(c.view || c.file) + '?r=' + n; }, 4000); });
+      im.addEventListener('load', () => d.classList.remove('missing'));
+    }
   }
   renderTabs();
   updTrash();
@@ -67,13 +81,15 @@ grid.addEventListener('click', e => {
   }
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.closest('.cell').dataset.i, c = S.cells[i];
+  if (b.dataset.a === 'addf') { TARGET = i; setTimeout(() => { TARGET = -1; }, 15000); api.importFiles().then(n => { if (!n) TARGET = -1; }); return; }
+  if (b.dataset.a === 'addp') { TARGET = i; api.pasteImage().then(ok => { TARGET = -1; if (!ok) toast('Ve schránce není žádný obrázek'); }); return; }
   if (/^sv\d$/.test(b.dataset.a)) saveTo(+b.dataset.a[2], c);
   else if (b.dataset.a === 'link') startLink(c);
   else if (b.dataset.a === 'cmp') startLink(c, 'cmp');
   else if (b.dataset.a === 'copy') api.copyFile(c.view || c.file).then(ok => toast(ok ? 'Obrázek je ve schránce' : '\u26a0 Kopírování se nepodařilo'));
   else if (b.dataset.a === 'info') openDetail(c);
   else if (b.dataset.a === 'edit') editCell(c);
-  else if (b.dataset.a === 'max') { b.closest('.cell').classList.toggle('max'); drawArrows(); }
+  else if (b.dataset.a === 'max') { b.closest('.cell').classList.toggle('max'); drawArrows(); applyAll(); }
   else if (b.dataset.a === 'lock') { snap(); c.locked = !c.locked; commit(); }
   else if (c.locked) toast('🔒 Obrázek je zamknutý – nejdřív ho odemkni');
   else { snap(); dropArrows(c.id); toTrash(c); S.cells[i] = null; commit(); toast('Obrázek je v koši', 'Vrátit', doUndo); }
@@ -96,8 +112,9 @@ grid.addEventListener('drop', e => {
   snap(); S.cells[to] = a; S.cells[from] = b; commit();   // prázdná = přesun, obsazená = prohození
 });
 
-for (const id of ['cols', 'rows', 'gap']) $('#' + id).onchange = e => {
-  const v = Math.max(+e.target.min, Math.min(+e.target.max, +e.target.value || +e.target.min));
+for (const id of ['cols', 'gap', 'cw', 'ch']) $('#' + id).onchange = e => {
+  let v = Math.max(+e.target.min, Math.min(+e.target.max, +e.target.value || +e.target.min));
+  if ((id === 'cw' || id === 'ch') && v > 0 && v < 120) v = 120;   // velikost pole: 0 = automaticky, jinak aspoň 120 px
   snap(); S[id] = v; sync(); commit();
 };
 $('#fit').onchange = e => { snap(); S.fit = e.target.value; commit(); };
@@ -110,7 +127,7 @@ $('#q').oninput = () => render();
 document.querySelectorAll('[data-ic]').forEach(b => b.insertAdjacentHTML('afterbegin', IC[b.dataset.ic]));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); doUndo(); }
-  if (e.key === 'Escape') { document.querySelectorAll('.modal:not([hidden])').forEach(m => m.hidden = true); document.querySelectorAll('.cell.max').forEach(c => c.classList.remove('max')); cancelLink(); closePop(); drawArrows(); }
+  if (e.key === 'Escape') { document.querySelectorAll('.modal:not([hidden])').forEach(m => m.hidden = true); document.querySelectorAll('.cell.max').forEach(c => c.classList.remove('max')); cancelLink(); closePop(); drawArrows(); applyAll(); }
 });
 
 // ---------- Šipky mezi buňkami (vázané na obrázek, ne na pozici) ----------
@@ -200,7 +217,7 @@ $('#pstyle').onclick = () => modArrow(a => a.style = a.style === 'elbow' ? 'stra
 $('#plock').onclick = () => modArrow(a => a.locked = !a.locked, true);
 $('#pdel').onclick = () => { const a = arrowOf(popId); if (a && a.locked) return toast('🔒 Šipka je zamknutá – nejdřív ji odemkni'); snap(); S.arrows = S.arrows.filter(x => x.id !== popId); closePop(); commit(); };
 document.addEventListener('mousedown', e => { if (!e.target.closest('#pop') && !e.target.closest('#ag g')) closePop(); });
-new ResizeObserver(drawArrows).observe($('#wrap'));
+new ResizeObserver(() => { drawArrows(); applyAll(); }).observe($('#wrap'));
 
 // ---------- Víc nástěnek (záložky) ----------
 function renderTabs() {
@@ -234,7 +251,7 @@ tabs.addEventListener('drop', e => {
   const t = e.target.closest('.tab[data-id]'); if (!t || from < 0) return;
   const T = ALL.boards.find(b => b.id === +t.dataset.id), c = S.cells[from];
   if (!T || T === S || !c) return renderTabs();
-  const n = T.cols * T.rows; while (T.cells.length < n) T.cells.push(null);
+  const n = T.cols * rowsOf(T); while (T.cells.length < n) T.cells.push(null);
   const k = T.cells.slice(0, n).findIndex(x => !x);
   if (k < 0) { renderTabs(); return toast('Cílová nástěnka je plná'); }
   snap(); T.cells[k] = c; S.cells[from] = null; dropArrows(c.id); commit();
@@ -247,27 +264,46 @@ document.addEventListener('keydown', e => {
 // ---------- Zoom a posun uvnitř buňky ----------
 let pan = null, zt;
 const cellOf = e => { const el = e.target.closest('.cell'); return el && { el, c: S.cells[+el.dataset.i] }; };
-function clampZ(z, r) {
-  if (z.s <= 1.001) { z.s = 1; z.x = z.y = 0; return; }
-  z.x = Math.min(0, Math.max(r.width - r.width * z.s, z.x)); z.y = Math.min(0, Math.max(r.height - r.height * z.s, z.y));
+// Obrázek se v poli vždy kreslí „celý" (contain). Režim „Vyplnit buňku" je zvětšení b kolem středu pole,
+// takže kolečkem lze oddálit až na celý obrázek (zvětšení K = z.s * b nikdy neklesne pod 1).
+function baseOf(el) {
+  const im = el.querySelector('img'), cw = el.clientWidth, ch = el.clientHeight;
+  if (S.fit !== 'cover' || !im || !im.naturalWidth || !cw || !ch) return { b: 1, bx: 0, by: 0 };
+  const rw = cw / im.naturalWidth, rh = ch / im.naturalHeight, b = Math.max(rw, rh) / Math.min(rw, rh);
+  return { b, bx: cw * (1 - b) / 2, by: ch * (1 - b) / 2 };
 }
-function applyZ(el, z) { const im = el.querySelector('img'); if (im) im.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`; }
+function clampZ(z, el) {
+  const { b, bx, by } = baseOf(el), cw = el.clientWidth, ch = el.clientHeight;
+  z.s = Math.max(1 / b, Math.min(8, z.s)); const K = z.s * b;
+  z.x = Math.min(-bx, Math.max(cw - cw * K - bx, z.x)); z.y = Math.min(-by, Math.max(ch - ch * K - by, z.y));
+}
+function applyCell(el) {
+  const c = S.cells[+el.dataset.i], im = el.querySelector('img'); if (!c || !im) return;
+  const z = { ...(c.z || { s: 1, x: 0, y: 0 }) }, { b, bx, by } = baseOf(el); clampZ(z, el);
+  im.style.transform = `translate(${z.x}px,${z.y}px) translate(${bx}px,${by}px) scale(${z.s * b})`;
+}
+function applyAll() { grid.querySelectorAll('.cell').forEach(el => { if (S.cells[+el.dataset.i]) applyCell(el); }); }
+grid.addEventListener('scroll', () => drawArrows());
 grid.addEventListener('wheel', e => {
   const o = cellOf(e); if (!o || !o.c || o.el.classList.contains('max')) return;
+  const scrollable = grid.scrollHeight > grid.clientHeight + 1 || grid.scrollWidth > grid.clientWidth + 1;
+  if (scrollable && !e.ctrlKey && !(o.c.z && Math.abs(o.c.z.s - 1) > 0.001)) return;   // delší nástěnka: kolečko posouvá nástěnku, zoom s Ctrl
   e.preventDefault();
-  const r = o.el.getBoundingClientRect(), z = o.c.z || (o.c.z = { s: 1, x: 0, y: 0 }), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const s2 = Math.max(1, Math.min(8, z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))), k = s2 / z.s;
-  z.x = mx - (mx - z.x) * k; z.y = my - (my - z.y) * k; z.s = s2;
-  clampZ(z, r); applyZ(o.el, z); clearTimeout(zt); zt = setTimeout(persist, 400);
+  const { b, bx, by } = baseOf(o.el), r = o.el.getBoundingClientRect();
+  const z = o.c.z || (o.c.z = { s: 1, x: 0, y: 0 }), ux = e.clientX - r.left - bx, uy = e.clientY - r.top - by;
+  const s2 = Math.max(1 / b, Math.min(8, z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))), k = s2 / z.s;
+  z.x = ux - (ux - z.x) * k; z.y = uy - (uy - z.y) * k; z.s = s2;
+  clampZ(z, o.el); applyCell(o.el); clearTimeout(zt); zt = setTimeout(persist, 400);
 }, { passive: false });
 grid.addEventListener('mousedown', e => {
   const o = cellOf(e); if (!o || !o.c || e.target.closest('button')) return;
-  if (e.button === 1) { e.preventDefault(); o.c.z = null; applyZ(o.el, { s: 1, x: 0, y: 0 }); return persist(); }   // střední tlačítko = reset zoomu
-  if (e.button || !o.c.z || o.c.z.s <= 1 || o.el.classList.contains('max')) return;
+  if (e.button === 1) { e.preventDefault(); o.c.z = null; applyCell(o.el); return persist(); }   // střední tlačítko = reset zoomu
+  const { b } = baseOf(o.el);
+  if (e.button || !o.c.z || Math.abs(o.c.z.s - 1) < 0.001 || o.c.z.s * b <= 1.001 || o.el.classList.contains('max')) return;   // posun jen po změně zoomu (jinak funguje přetahování pole)
   o.el.draggable = false; e.preventDefault();
-  pan = { ...o, x: e.clientX, y: e.clientY, zx: o.c.z.x, zy: o.c.z.y, r: o.el.getBoundingClientRect() };
+  pan = { ...o, x: e.clientX, y: e.clientY, zx: o.c.z.x, zy: o.c.z.y };
 });
-addEventListener('mousemove', e => { if (!pan) return; const z = pan.c.z; z.x = pan.zx + e.clientX - pan.x; z.y = pan.zy + e.clientY - pan.y; clampZ(z, pan.r); applyZ(pan.el, z); });
+addEventListener('mousemove', e => { if (!pan) return; const z = pan.c.z; z.x = pan.zx + e.clientX - pan.x; z.y = pan.zy + e.clientY - pan.y; clampZ(z, pan.el); applyCell(pan.el); });
 addEventListener('mouseup', () => { if (!pan) return; pan.el.draggable = !pan.c.locked; pan = null; persist(); });
 
 // ---------- Zkratky, monitor, diagnostika ----------
@@ -297,7 +333,6 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
 // přepínač jazyka CZ / EN (záhlaví i Nastavení)
 const setLang = async l => { SET = await api.setSettings({ lang: l }); showSet(); };
-$('#lang').onclick = () => setLang(I18N.lang() === 'en' ? 'cs' : 'en');
 $('#langsel').onclick = e => { const v = e.target.dataset.v; if (v) setLang(v); };
 $('#theme').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ theme: v }); showSet(); } };
 // ---------- Ukládání do dvou složek ----------
@@ -331,7 +366,7 @@ function matchQ(c) {
   return [c.title, c.note, (c.tags || []).join(' ')].join(' ').toLowerCase().includes(q);
 }
 function tabCnt(b) { const q = ($('#q').value || '').trim(); return q ? `<small>(${b.cells.filter(c => c && matchQ(c)).length})</small>` : ''; }
-function capHtml(c) { return (c.title || (c.tags && c.tags.length)) ? `<div class="cap">${esc(c.title || '')}${(c.tags || []).map(t => `<span class="tg">${esc(t)}</span>`).join('')}</div>` : ''; }
+function capHtml(c) { return (c.title || (c.tags && c.tags.length)) ? `<div class="cap">${esc(c.title || '')}${(c.tags || []).map(chip).join('')}</div>` : ''; }
 function accel(e) {
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null;
   const m = []; if (e.ctrlKey || e.metaKey) m.push('CommandOrControl'); if (e.altKey) m.push('Alt'); if (e.shiftKey) m.push('Shift');
@@ -360,14 +395,24 @@ $('#diag').onclick = async () => {
 $('#dgcopy').onclick = () => { navigator.clipboard.writeText($('#dgtxt').textContent); toast('Zkopírováno'); };
 $('#dgtest').onclick = () => { $('#dg').hidden = true; api.captureRegion(); };
 
-(async () => {
+function applyLoaded(saved) {
   dir = api.dir();
-  const saved = await api.load();
-  if (saved && saved.boards) { ALL = { ...saved, trash: saved.trash || [], boards: saved.boards.map(b => ({ ...newBoard(''), ...b })) }; }
+  if (saved && saved.boards) { ALL = { ...saved, trash: saved.trash || [], tags: saved.tags || null, boards: saved.boards.map(b => ({ ...newBoard(''), ...b })) }; }
   else if (saved) ALL.boards[0] = { ...ALL.boards[0], ...saved, id: ALL.boards[0].id, name: 'Nástěnka 1' };   // starý formát z v0.1–0.3
-  setActive(ALL.active); sync(); render();
+  ensureTags(); setActive(ALL.active); sync(); render();
+}
+(async () => {
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r));   // počkat, až se načtou všechny skripty
+  dir = api.dir();
+  applyLoaded(await api.load());
   api.onShot(place);
   api.onError(m => toast('⚠ ' + m));
+  api.onBoardReload(async why => {   // změna z druhého počítače / nová složka s daty
+    applyLoaded(await api.load()); undo.length = 0;
+    toast(why === 'external' ? 'Nástěnka byla aktualizována – změna z jiného počítače' : 'Nástěnka byla načtena ze zvolené složky');
+    if (!$('.spane[data-s=data]').hidden) renderDataPane();
+  });
+  api.onConflicts(l => toast('⚠ Ve složce s daty jsou konfliktní kopie nástěnky: ' + l.join(', ') + ' (viz Nastavení → Data a synchronizace)'));
   SET = await api.getSettings(); showSet();
   if (!SET.status.full || !SET.status.region) { openModal('#set'); showSec('capture'); toast('⚠ Některá zkratka je obsazená jinou aplikací – změň ji v Nastavení'); }
 })();

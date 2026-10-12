@@ -13,15 +13,10 @@
   <button id="repb" class="ghost" title="Report z obrázků (PDF / Markdown)" data-ic="report"> Report</button>
   <button id="trashb" class="ghost" title="Koš" data-ic="trash"><b class="bd"></b></button>
   <button id="folder" class="ghost" title="Otevřít složku se snímky" data-ic="folder-open"></button>
-  <button id="lang" class="ghost tipbr" data-tip="Jazyk / Language"><span class="lg" data-l-code="cs">CZ</span><span class="lsep">/</span><span class="lg" data-l-code="en">EN</span></button>
   <button id="cfg" class="ghost" title="Nastavení" data-ic="settings"></button>
 </header>
 <div id="tabbar">
   <nav id="tabs"></nav>
-  <div class="tabtools">
-    <button id="impf" class="ghost tipbr" data-tip="Vložit obrázek ze souboru…" data-ic="folder-open"></button>
-    <button id="impc" class="ghost tipbr" data-tip="Vložit obrázek ze schránky (Ctrl+V)" data-ic="clipboard-paste"></button>
-  </div>
 </div>
 <div id="wrap">
   <main id="grid"></main>
@@ -38,17 +33,20 @@
       <button data-s="capture">Snímání</button>
       <button data-s="look">Vzhled a jazyk</button>
       <button data-s="save">Ukládání do složek</button>
+      <button data-s="tags">Štítky</button>
+      <button data-s="data">Data a synchronizace</button>
       <button data-s="tips">Tipy a návody</button>
       <button data-s="help">Nástroje a nápověda</button>
     </nav>
     <div class="spanes">
 
       <section class="spane" data-s="board">
-        <h3>Nástěnka</h3><p class="sdesc">Platí pro právě otevřenou záložku nástěnky.</p>
+        <h3>Nástěnka</h3><p class="sdesc">Platí pro právě otevřenou záložku nástěnky. Řádky se přidávají automaticky podle počtu obrázků.</p>
         <div class="srow"><div class="sl"><b>Počet sloupců</b></div><div class="sc"><input id="cols" type="number" min="1" max="8"></div></div>
-        <div class="srow"><div class="sl"><b>Počet řádků</b></div><div class="sc"><input id="rows" type="number" min="1" max="8"></div></div>
         <div class="srow"><div class="sl"><b>Mezera mezi obrázky</b><small>v pixelech</small></div><div class="sc"><input id="gap" type="number" min="0" max="40"></div></div>
-        <div class="srow"><div class="sl"><b>Zobrazení obrázku v buňce</b><small>Celý obrázek se vejde celý, „Vyplnit" ořízne okraje.</small></div><div class="sc"><select id="fit"><option value="contain">Celý obrázek</option><option value="cover">Vyplnit buňku</option></select></div></div>
+        <div class="srow"><div class="sl"><b>Šířka pole</b><small>v pixelech; 0 = automaticky (podle šířky okna)</small></div><div class="sc"><input id="cw" type="number" min="0" max="2000" step="10"></div></div>
+        <div class="srow"><div class="sl"><b>Výška pole</b><small>v pixelech; 0 = automaticky (dva řádky vyplní okno). Řádků může být víc, než se vejde do okna – objeví se posuvník a obrázky se nezmenšují.</small></div><div class="sc"><input id="ch" type="number" min="0" max="2000" step="10"></div></div>
+        <div class="srow"><div class="sl"><b>Zobrazení obrázku v buňce</b><small>Celý obrázek se vejde celý, „Vyplnit" ořízne okraje; kolečkem myši lze obrázek oddálit, aby byl vidět celý.</small></div><div class="sc"><select id="fit"><option value="contain">Celý obrázek</option><option value="cover">Vyplnit buňku</option></select></div></div>
       </section>
 
       <section class="spane" data-s="capture" hidden>
@@ -67,6 +65,21 @@
       <section class="spane" data-s="save" hidden>
         <h3>Ukládání do složek</h3><p class="sdesc">Na každém obrázku jsou dvě barevná tlačítka uložení. Každé ukládá kopii obrázku (včetně úprav) do jiné složky. Když složka není vybraná, vybere se při prvním kliknutí.</p>
         <div id="dirs"></div>
+      </section>
+
+      <section class="spane" data-s="tags" hidden>
+        <h3>Štítky</h3>
+        <p class="sdesc">Zde se štítky vytvářejí, přejmenovávají, barví a mažou. U obrázku (ikona i) se štítky už jen vybírají kliknutím na ně.</p>
+        <div id="taglist"></div>
+        <div class="row"><button id="tagadd" data-ic="square-plus"> Přidat štítek</button></div>
+      </section>
+
+      <section class="spane" data-s="data" hidden>
+        <h3>Data a synchronizace</h3>
+        <p class="sdesc">Snímky a nástěnky lze ukládat do sdílené složky (například ve OneDrivu), aby je bylo možné používat na dvou počítačích. Zkratky, monitor, pozice okna a složky pro tlačítka uložení zůstávají na každém počítači zvlášť.</p>
+        <div id="datainfo"></div>
+        <div class="row"><button id="datapick" data-ic="folder-open"> Změnit složku…</button><button id="datareset" class="ghost">Použít lokální data</button><button id="dataopen" class="ghost">Otevřít složku s daty</button></div>
+        <p class="note">Doporučení: pracujte vždy jen na jednom počítači a před přepnutím počkejte, až OneDrive dokončí synchronizaci. Složku ve OneDrivu nastavte na „Vždy uchovávat v tomto zařízení“, aby se snímky stáhly předem.</p>
       </section>
 
       <section class="spane guide" data-s="tips" hidden>
@@ -97,7 +110,7 @@
         <details open><summary>Vložení snímku do aplikace ScreenBoard</summary><div class="dbody">
         <p><b>Varianta A – přímo ze souboru</b></p>
         <ol>
-          <li>V poli galerie (vpravo v liště záložek) klikněte na ikonu složky <span class="ic" data-ic="folder-open"></span>.</li>
+          <li>V prázdném poli nástěnky klikněte na ikonu složky <span class="ic" data-ic="folder-open"></span>.</li>
           <li>Vyberte soubor PNG ze složky Stažené soubory. Snímek bude vložen do první volné buňky aktivní nástěnky.</li>
         </ol>
         <p><b>Varianta B – prostřednictvím schránky</b></p>
@@ -114,6 +127,15 @@
           <li><b>Snímek je prázdný nebo oříznutý u velmi dlouhé stránky:</b> grafika má limit přibližně 16 000 px na výšku. Snímejte stránku po částech, případně použijte příkaz „Capture area screenshot“.</li>
           <li><b>Příkaz není k dispozici:</b> na stránkách <kbd>chrome://</kbd> a v prohlížeči, kde správce vývojářské nástroje zakázal, příkaz nefunguje.</li>
         </ul></div></details>
+        <h4>Sdílení nástěnek mezi dvěma počítači (OneDrive)</h4>
+        <details><summary>Nastavení sdílené složky</summary><div class="dbody"><ol>
+          <li>Na prvním počítači otevřete Nastavení → Data a synchronizace a klikněte na „Změnit složku…“. Vyberte složku ve OneDrivu (například <kbd>OneDrive\ScreenBoard</kbd>). Aplikace do ní přenese stávající snímky a nástěnku.</li>
+          <li>Ve OneDrivu klikněte na tuto složku pravým tlačítkem a zvolte „Vždy uchovávat v tomto zařízení“, aby se snímky stáhly předem.</li>
+          <li>Počkejte, až OneDrive dokončí synchronizaci.</li>
+          <li>Na druhém počítači nainstalujte aplikaci ScreenBoard, otevřete Nastavení → Data a synchronizace, klikněte na „Změnit složku…“ a vyberte tutéž složku. Na dotaz odpovězte „Použít data ze složky“.</li>
+          <li>Pracujte vždy jen na jednom počítači a před přepnutím počkejte na dokončení synchronizace (ikona OneDrivu).</li>
+        </ol>
+        <p class="note">Sdílí se snímky (složka images) a nástěnka (board.json) včetně štítků, poznámek, šipek a koše. Nesdílí se zkratky, volba monitoru, pozice okna a složky pro tlačítka uložení. Při návratu do okna aplikace zjistí, že druhý počítač nástěnku změnil, a načte ji. Pokud by změnu na druhém počítači přepsala stará verze, uloží se ta původní jako soubor <kbd>board.external-…json</kbd>. Konfliktní kopie vytvořené OneDrivem aplikace oznámí.</p></div></details>
         </div>
 
         <div data-l="en">
@@ -141,7 +163,7 @@
         <details open><summary>Adding the screenshot to ScreenBoard</summary><div class="dbody">
         <p><b>Option A – directly from the file</b></p>
         <ol>
-          <li>In the gallery field (right end of the tab bar) click the folder icon <span class="ic" data-ic="folder-open"></span>.</li>
+          <li>In an empty cell of the board click the folder icon <span class="ic" data-ic="folder-open"></span>.</li>
           <li>Select the PNG file from the Downloads folder. The screenshot is placed in the first free cell of the active board.</li>
         </ol>
         <p><b>Option B – via the clipboard</b></p>
@@ -158,6 +180,15 @@
           <li><b>The screenshot is blank or cut off on a very long page:</b> the graphics has a limit of about 16,000 px in height. Capture the page in parts, or use the “Capture area screenshot” command.</li>
           <li><b>The command is not available:</b> it does not work on <kbd>chrome://</kbd> pages, nor in a browser where an administrator has disabled the developer tools.</li>
         </ul></div></details>
+        <h4>Sharing boards between two computers (OneDrive)</h4>
+        <details><summary>Setting up the shared folder</summary><div class="dbody"><ol>
+          <li>On the first computer open Settings → Data and synchronization and click “Change folder…”. Choose a folder in OneDrive (for example <kbd>OneDrive\ScreenBoard</kbd>). The app moves your existing screenshots and board into it.</li>
+          <li>In OneDrive right-click this folder and choose “Always keep on this device” so that the screenshots are downloaded in advance.</li>
+          <li>Wait until OneDrive has finished synchronizing.</li>
+          <li>On the second computer install ScreenBoard, open Settings → Data and synchronization, click “Change folder…” and choose the same folder. Answer the prompt with “Use the data in the folder”.</li>
+          <li>Always work on one computer only and, before switching, wait for the synchronization to finish (OneDrive icon).</li>
+        </ol>
+        <p class="note">The screenshots (images folder) and the board (board.json) are shared, including tags, notes, arrows and the trash. Shortcuts, the monitor choice, the window position and the save-button folders are not shared. When you return to the window, the app detects that the other computer changed the board and loads it. If an old version were about to overwrite a change made on the other computer, the original is saved as <kbd>board.external-….json</kbd>. The app also reports conflict copies created by OneDrive.</p></div></details>
         </div>
       </section>
 
@@ -171,10 +202,10 @@
             <tr><th><kbd>Ctrl+Shift+S</kbd></th><td>Celý monitor (ten, kde je kurzor). Zkratku změníš v části Snímání.</td></tr>
             <tr><th><kbd>Ctrl+Shift+A</kbd></th><td>Výřez oblasti: táhni myší. <kbd>Esc</kbd> nebo pravé tlačítko zruší.</td></tr>
             <tr class="sec"><th colspan="2">Nástěnka</th></tr>
-            <tr><th><span class="ic" data-ic="folder-open"></span> <span class="ic" data-ic="clipboard-paste"></span></th><td>Ikony v pravé části lišty záložek: vložení obrázku ze souboru (PNG, JPG) a ze schránky (stejné jako Ctrl+V).</td></tr>
+            <tr><th><span class="ic" data-ic="folder-open"></span> <span class="ic" data-ic="clipboard-paste"></span></th><td>Ikony v prázdném poli nástěnky: vložení obrázku do tohoto pole ze souboru (PNG, JPG) nebo ze schránky.</td></tr>
             <tr><th>Tažení obrázku</th><td>Do prázdné buňky = přesun, na obsazenou = prohození, na záložku = přesun do jiné nástěnky.</td></tr>
             <tr><th>Dvojklik na obrázek</th><td>Otevře režim úprav (QA).</td></tr>
-            <tr><th>Kolečko myši</th><td>Přiblíží obrázek v buňce. Tažením ho posuneš, středním tlačítkem myši vrátíš zoom.</td></tr>
+            <tr><th>Kolečko myši</th><td>Přiblíží nebo oddálí obrázek v buňce (v režimu Vyplnit buňku ho lze oddálit, aby byl vidět celý). Tažením ho posuneš, středním tlačítkem myši vrátíš zoom. Je-li nástěnka delší než okno, kolečko posouvá nástěnku a obrázek se přiblíží s klávesou Ctrl.</td></tr>
             <tr><th><kbd>Ctrl+V</kbd></th><td>Vloží obrázek ze schránky (z jiné aplikace, prohlížeče nebo Win+Shift+S) do první volné buňky aktivní nástěnky.</td></tr>
             <tr><th>Dvojklik na záložku</th><td>Přejmenuje nástěnku.</td></tr>
             <tr><th><kbd>Ctrl+1</kbd> &hellip; <kbd>9</kbd></th><td>Přepne na nástěnku podle pořadí.</td></tr>
@@ -184,7 +215,7 @@
             <tr><th><span class="ic" data-ic="lock-open"></span></th><td>Zámek &ndash; zamknutý obrázek nejde smazat, přepsat ani přesunout.</td></tr>
             <tr><th><span class="ic" data-ic="move-diagonal"></span></th><td>Zvětší obrázek přes celé okno.</td></tr>
             <tr><th><span class="ic" data-ic="square-pen"></span></th><td>Režim úprav (QA) &ndash; stejné jako dvojklik.</td></tr>
-            <tr><th><span class="ic" data-ic="info"></span></th><td>Název, poznámka a štítky.</td></tr>
+            <tr><th><span class="ic" data-ic="info"></span></th><td>Název, poznámka a štítky (štítky se vybírají kliknutím, upravují se v Nastavení → Štítky).</td></tr>
             <tr><th><span class="ic" data-ic="arrow-big-right-dash"></span></th><td>Šipka: klikni sem a potom na cílový obrázek. Kliknutím na šipku změníš popisek, barvu, tvar a zámek.</td></tr>
             <tr><th><span class="ic" data-ic="arrow-right-left"></span></th><td>Porovnání: klikni sem a potom na druhý snímek.</td></tr>
             <tr><th><span class="ic" data-ic="copy"></span></th><td>Zkopíruje obrázek (včetně úprav) do schránky.</td></tr>
@@ -203,10 +234,10 @@
             <tr><th><kbd>Ctrl+Shift+S</kbd></th><td>Full monitor (the one with the cursor). You can change the shortcut in the Capturing section.</td></tr>
             <tr><th><kbd>Ctrl+Shift+A</kbd></th><td>Region capture: drag with the mouse. <kbd>Esc</kbd> or the right button cancels.</td></tr>
             <tr class="sec"><th colspan="2">Board</th></tr>
-            <tr><th><span class="ic" data-ic="folder-open"></span> <span class="ic" data-ic="clipboard-paste"></span></th><td>Icons at the right end of the tab bar: add an image from a file (PNG, JPG) or from the clipboard (same as Ctrl+V).</td></tr>
+            <tr><th><span class="ic" data-ic="folder-open"></span> <span class="ic" data-ic="clipboard-paste"></span></th><td>Icons in an empty cell of the board: add an image to that cell from a file (PNG, JPG) or from the clipboard.</td></tr>
             <tr><th>Dragging an image</th><td>To an empty cell = move, to an occupied one = swap, onto a tab = move to another board.</td></tr>
             <tr><th>Double-click an image</th><td>Opens the editing mode (QA).</td></tr>
-            <tr><th>Mouse wheel</th><td>Zooms the image inside the cell. Drag to pan, the middle button resets the zoom.</td></tr>
+            <tr><th>Mouse wheel</th><td>Zooms the image in or out inside the cell (with “Fill the cell” it can be zoomed out to show the whole image). Drag to pan, the middle button resets the zoom. If the board is longer than the window, the wheel scrolls the board and the image is zoomed with Ctrl.</td></tr>
             <tr><th><kbd>Ctrl+V</kbd></th><td>Pastes an image from the clipboard into the first free cell of the active board.</td></tr>
             <tr><th>Double-click a tab</th><td>Renames the board.</td></tr>
             <tr><th><kbd>Ctrl+1</kbd> &hellip; <kbd>9</kbd></th><td>Switches to the board by its order.</td></tr>
@@ -216,7 +247,7 @@
             <tr><th><span class="ic" data-ic="lock-open"></span></th><td>Lock &ndash; a locked image cannot be deleted, overwritten or moved.</td></tr>
             <tr><th><span class="ic" data-ic="move-diagonal"></span></th><td>Enlarges the image to the whole window.</td></tr>
             <tr><th><span class="ic" data-ic="square-pen"></span></th><td>Editing mode (QA) &ndash; same as a double-click.</td></tr>
-            <tr><th><span class="ic" data-ic="info"></span></th><td>Title, note and tags.</td></tr>
+            <tr><th><span class="ic" data-ic="info"></span></th><td>Title, note and tags (tags are chosen by clicking and edited in Settings → Tags).</td></tr>
             <tr><th><span class="ic" data-ic="arrow-big-right-dash"></span></th><td>Arrow: click here and then on the target image. Click an arrow to change its label, colour, shape and lock.</td></tr>
             <tr><th><span class="ic" data-ic="arrow-right-left"></span></th><td>Compare: click here and then on the second image.</td></tr>
             <tr><th><span class="ic" data-ic="copy"></span></th><td>Copies the image (including edits) to the clipboard.</td></tr>
@@ -257,8 +288,8 @@
   <div class="mh"><h3>Název, poznámka a štítky</h3><button class="ghost mclose">✕</button></div>
   <label class="col">Název <input id="dtitle" maxlength="80"></label>
   <label class="col">Poznámka <textarea id="dnote" rows="4"></textarea></label>
-  <label class="col">Štítky (oddělené čárkou) <input id="dtags"></label>
-  <div id="dq" class="row"><button class="ghost" data-t="bug">bug</button><button class="ghost" data-t="OK">OK</button><button class="ghost" data-t="blocker">blocker</button><button class="ghost" data-t="recept">recept</button></div>
+  <div class="col"><span>Štítky</span><div id="dtagsel" class="tagsel"></div><small class="hint2">Klikni na štítek pro přidání nebo odebrání. Štítky se upravují v Nastavení.</small></div>
+  <div class="row"><button id="dtagedit" class="ghost">Upravit štítky…</button></div>
   <div class="row"><button id="dsave" class="pri">Uložit</button><button class="ghost mclose">Zrušit</button></div>
 </div></div>
 

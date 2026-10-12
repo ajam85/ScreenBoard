@@ -1,4 +1,19 @@
 const CHANGELOG = [
+  { v: '0.12.0', items: [
+    'Data a synchronizace: snímky a nástěnku lze uložit do sdílené složky (např. ve OneDrivu) a používat na dvou počítačích; zkratky, monitor, pozice okna a složky pro uložení zůstávají na každém počítači zvlášť.',
+    'Bezpečné ukládání nástěnky (přes dočasný soubor a záloha), načtení změn z druhého počítače při návratu do okna a oznámení konfliktních kopií.',
+    'Soubory, které OneDrive ještě nestáhl, se zobrazí jako zástupný text a obrázek se načte, jakmile je k dispozici.',
+    'Nový návod Sdílení nástěnek mezi dvěma počítači v části Tipy a návody.' ] },
+  { v: '0.11.0', items: [
+    'Štítky se nově spravují v Nastavení (část Štítky): přidávání, přejmenování (promítne se do všech obrázků), barva a mazání.',
+    'U obrázku (ikona i) je pro štítky jen nabídka – štítek se přidá nebo odebere kliknutím na něj; štítky mají na obrázcích svou barvu.' ] },
+  { v: '0.10.0', items: [
+    'Nástěnka: nastavuje se jen počet sloupců, řádky se přidávají automaticky podle počtu obrázků (vždy zůstává volný řádek navíc) a nástěnka se posouvá posuvníkem; při automatické výšce pole vyplní dva řádky okno.',
+    'Kolečko myši na obrázku nově umí i oddálit: v režimu „Vyplnit buňku" lze obrázek oddálit tak, aby byl vidět celý.' ] },
+  { v: '0.9.1', items: [
+    'Ikony pro vložení obrázku ze souboru a ze schránky jsou nově přímo v prázdných polích nástěnky a vkládají obrázek do toho pole, na které klikneš.',
+    'Nastavení nástěnky: nová volba velikosti jednoho pole (šířka a výška v pixelech). Při pevné velikosti se obrázky nezmenšují a nástěnka se místo toho posouvá posuvníkem; kolečko myši pak nástěnku posouvá a obrázek se přibližuje s klávesou Ctrl.',
+    'Přepínač jazyka je už jen v Nastavení (z lišty byl odebrán).' ] },
   { v: '0.9.0', items: [
     'Pole galerie: ikona složky (vložení obrázku ze souboru) a ikona vložení ze schránky, vpravo v liště záložek.',
     'Návod v části Tipy a návody je přepsán ve formálním stylu; české a anglické názvy v prohlížeči jsou zapsány ve tvaru CZ (EN) a český název příkazu je upraven na „…s celou velikostí".',
@@ -52,6 +67,21 @@ const CHANGELOG = [
 ];
 
 const CHANGELOG_EN = [
+  { v: '0.12.0', items: [
+    'Data and synchronization: screenshots and the board can be stored in a shared folder (e.g. in OneDrive) and used on two computers; shortcuts, the monitor, the window position and the save folders stay separate on each computer.',
+    'Safe saving of the board (through a temporary file, plus a backup), loading changes from the other computer when you return to the window, and a notice about conflict copies.',
+    'Files that OneDrive has not downloaded yet are shown as a placeholder text and the image loads as soon as it is available.',
+    'New guide Sharing boards between two computers in Tips and guides.' ] },
+  { v: '0.11.0', items: [
+    'Tags are now managed in Settings (Tags section): adding, renaming (applied to all images), colour and deleting.',
+    'On an image (the i icon) there is only a menu of tags – a tag is added or removed by clicking it; tags have their own colour on the images.' ] },
+  { v: '0.10.0', items: [
+    'Board: only the number of columns is set, rows are added automatically according to the number of images (a free row always remains) and the board scrolls; with an automatic cell height two rows fill the window.',
+    'The mouse wheel on an image can now also zoom out: with “Fill the cell” the image can be zoomed out so that it is shown whole.' ] },
+  { v: '0.9.1', items: [
+    'The icons for adding an image from a file and from the clipboard are now directly in the empty cells of the board and add the image to the cell you click.',
+    'Board settings: a new option for the size of one cell (width and height in pixels). With a fixed size the images are not shrunk and the board scrolls instead; the mouse wheel then scrolls the board and an image is zoomed with Ctrl.',
+    'The language switch is now only in Settings (removed from the top bar).' ] },
   { v: '0.9.0', items: [
     'Gallery field: a folder icon (add an image from a file) and a paste icon (add from the clipboard), at the right end of the tab bar.',
     'The guide in Tips and guides was rewritten in a formal style; Czech and English names in the browser are written as CZ (EN) and the Czech command name was corrected to “…s celou velikostí”.',

@@ -13,9 +13,15 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 let win, selWin, pending, settings, shortStatus = {};
 const L = (cs, en) => (settings && settings.lang === 'en') ? en : cs;   // texty nativních dialogů a reportů
-const dataDir = () => path.join(app.getPath('userData'), 'data');
-const imgDir = () => path.join(dataDir(), 'images');
-const file = n => path.join(dataDir(), n);
+const os = require('os');
+// Lokální data (zkratky, monitor, okno, log) jsou vždy na tomto počítači. Snímky a nástěnka (images, board.json)
+// mohou být ve sdílené složce (např. ve OneDrivu), aby se daly používat na dvou počítačích.
+const localDir = () => path.join(app.getPath('userData'), 'data');
+const sharedDir = () => { const d = settings && settings.sharedDir; return (d && fs.existsSync(d)) ? d : localDir(); };
+const imgDir = () => path.join(sharedDir(), 'images');
+const boardFile = () => path.join(sharedDir(), 'board.json');
+const file = n => path.join(localDir(), n);
+const hostName = os.hostname();
 const readJson = (n, d) => { try { return JSON.parse(fs.readFileSync(file(n), 'utf8')); } catch { return d; } };
 const writeJson = (n, v) => fs.writeFileSync(file(n), JSON.stringify(v, null, 2));
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -34,6 +40,37 @@ function log(m) {
 function err(m) { log('UPOZORNĚNÍ: ' + m); if (win && !win.isDestroyed()) win.webContents.send('err', m); }
 const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { log('CHYBA: ' + (e && e.stack || e)); err('Chyba: ' + (e && e.message || e)); } };
 
+// ---- nástěnka (board.json): bezpečný zápis a hlídání změn z druhého počítače
+let lastWriteMs = 0, lastBackup = 0, conflictKey = '';
+const boardMtime = () => { try { return fs.statSync(boardFile()).mtimeMs; } catch { return 0; } };
+function readBoard() {
+  try { const t = fs.readFileSync(boardFile(), 'utf8'); lastWriteMs = boardMtime(); return JSON.parse(t); }
+  catch (e) { lastWriteMs = boardMtime(); if (fs.existsSync(boardFile())) err(L('Nástěnku se nepodařilo načíst: ', 'The board could not be read: ') + e.message); return null; }
+}
+function saveBoard(s) {
+  const f = boardFile();
+  try {
+    const cur = boardMtime();
+    if (cur && lastWriteMs && cur > lastWriteMs + 1500) {   // soubor mezitím změnil jiný počítač – jeho verzi si schováme
+      const keep = path.join(sharedDir(), `board.external-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+      fs.copyFileSync(f, keep); log('Nástěnku mezitím změnil jiný počítač; jeho verze uložena: ' + keep);
+      err(L('Nástěnka byla mezitím změněna na jiném počítači. Jeho verze je uložena jako ', 'The board was changed on another computer in the meantime. Its version was saved as ') + path.basename(keep));
+    }
+    if (Date.now() - lastBackup > 30 * 60 * 1000 && fs.existsSync(f)) { fs.copyFileSync(f, path.join(sharedDir(), 'board.backup.json')); lastBackup = Date.now(); }
+    s._meta = { host: hostName, at: new Date().toISOString() };
+    const tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(s, null, 2)); fs.renameSync(tmp, f);   // zápis přes dočasný soubor
+    lastWriteMs = boardMtime();
+  } catch (e) { log('Chyba ukládání nástěnky: ' + e.message); err(L('Nástěnku se nepodařilo uložit: ', 'The board could not be saved: ') + e.message); }
+}
+const findOthers = () => { try { return fs.readdirSync(sharedDir()).filter(n => /^board.*\.json$/i.test(n) && n !== 'board.json' && n !== 'board.backup.json'); } catch { return []; } };
+function checkExternal() {   // při návratu do okna: změnil nástěnku druhý počítač?
+  if (!win || win.isDestroyed()) return;
+  const cur = boardMtime();
+  if (cur && lastWriteMs && cur > lastWriteMs + 1500) win.webContents.send('board-reload', 'external');
+  const o = findOthers().filter(n => !n.startsWith('board.external-')), key = o.join('|');
+  if (o.length && key !== conflictKey) { conflictKey = key; win.webContents.send('board-conflicts', o); }
+}
+
 function createWindow() {
   const displays = screen.getAllDisplays();
   const saved = readJson('window.json', null);
@@ -48,6 +85,7 @@ function createWindow() {
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('close', () => writeJson('window.json', win.getBounds()));
+  win.on('focus', checkExternal);
 }
 
 // ---- nastavení a zkratky
@@ -119,12 +157,13 @@ async function captureRegion() {
 }
 
 app.whenReady().then(() => {
-  fs.mkdirSync(imgDir(), { recursive: true });
+  fs.mkdirSync(localDir(), { recursive: true });
   try { fs.writeFileSync(file('log.txt'), ''); } catch {}
   settings = { ...DEFAULTS, ...readJson('settings.json', {}) };
+  try { fs.mkdirSync(imgDir(), { recursive: true }); } catch (e) { log('Složku s obrázky se nepodařilo vytvořit: ' + e.message); }
   ipcMain.on('dir', e => { e.returnValue = imgDir(); });
-  ipcMain.handle('load', () => readJson('board.json', null));
-  ipcMain.on('save', (_, s) => writeJson('board.json', s));
+  ipcMain.handle('load', () => readBoard());
+  ipcMain.on('save', (_, s) => saveBoard(s));
   ipcMain.on('capture', safe(captureFull));
   ipcMain.on('capture-region', safe(captureRegion));
   ipcMain.on('open-folder', () => shell.openPath(imgDir()));
@@ -240,8 +279,61 @@ app.whenReady().then(() => {
     log(`Výřez ${w}x${h} z ${W}x${H}`);
     saveShot(p.img.crop({ x, y, width: w, height: h }));
   }));
+  ipcMain.handle('data-info', () => {
+    let meta = null, images = 0;
+    try { meta = JSON.parse(fs.readFileSync(boardFile(), 'utf8'))._meta || null; } catch {}
+    try { images = fs.readdirSync(imgDir()).length; } catch {}
+    return { local: localDir(), shared: sharedDir(), using: sharedDir() !== localDir(), wanted: (settings && settings.sharedDir) || '', missing: !!(settings.sharedDir && !fs.existsSync(settings.sharedDir)), host: hostName, meta, others: findOthers(), images };
+  });
+  ipcMain.handle('open-data', () => shell.openPath(sharedDir()));
+  ipcMain.handle('data-pick', async () => {   // výběr sdílené složky, přenos dat
+    const r = await dialog.showOpenDialog(win, { title: L('Vyber složku pro sdílená data (např. ve OneDrivu)', 'Choose a folder for shared data (e.g. in OneDrive)'), properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, cancelled: true };
+    const target = r.filePaths[0], cur = sharedDir();
+    if (path.resolve(target).toLowerCase() === path.resolve(cur).toLowerCase()) return { ok: false, msg: L('Tato složka se už používá.', 'This folder is already in use.') };
+    try {
+      const hasBoard = fs.existsSync(path.join(target, 'board.json'));
+      let adopt = false;
+      if (hasBoard) {
+        const m = await dialog.showMessageBox(win, { type: 'question', title: 'ScreenBoard', defaultId: 0, cancelId: 2,
+          buttons: [L('Použít data ze složky', 'Use the data in the folder'), L('Přepsat daty z tohoto počítače', 'Overwrite with this computer\'s data'), L('Zrušit', 'Cancel')],
+          message: L('Ve vybrané složce už jsou data ScreenBoardu (například z druhého počítače).', 'The selected folder already contains ScreenBoard data (for example from your other computer).'),
+          detail: L('„Použít data ze složky“ načte nástěnku z této složky; nástěnka z tohoto počítače zůstane ve staré složce nedotčená. „Přepsat“ nahradí nástěnku ve složce nástěnkou z tohoto počítače.', '“Use the data in the folder” loads the board from that folder; this computer\'s board stays untouched in the old folder. “Overwrite” replaces the board in the folder with this computer\'s board.') });
+        if (m.response === 2) return { ok: false, cancelled: true };
+        adopt = m.response === 0;
+      }
+      fs.mkdirSync(path.join(target, 'images'), { recursive: true });
+      if (!adopt) {
+        await fs.promises.cp(imgDir(), path.join(target, 'images'), { recursive: true, force: false, errorOnExist: false });
+        if (hasBoard) fs.copyFileSync(path.join(target, 'board.json'), path.join(target, 'board.replaced-' + Date.now() + '.json'));
+        if (fs.existsSync(boardFile())) fs.copyFileSync(boardFile(), path.join(target, 'board.json'));
+      }
+      settings.sharedDir = target; writeJson('settings.json', settings); lastWriteMs = boardMtime(); lastBackup = 0;
+      log('Sdílená složka: ' + target + (adopt ? ' (použita existující data)' : ' (data přenesena)'));
+      if (win && !win.isDestroyed()) win.webContents.send('board-reload', 'folder');
+      return { ok: true };
+    } catch (e) { log('Chyba výběru sdílené složky: ' + e.message); return { ok: false, msg: e.message }; }
+  });
+  ipcMain.handle('data-reset', async () => {   // zpět na lokální data (data ze sdílené složky se zkopírují sem)
+    if (!settings.sharedDir) return { ok: false };
+    try {
+      const from = sharedDir(), to = localDir();
+      if (from !== to) {
+        fs.mkdirSync(path.join(to, 'images'), { recursive: true });
+        await fs.promises.cp(path.join(from, 'images'), path.join(to, 'images'), { recursive: true, force: false, errorOnExist: false });
+        if (fs.existsSync(path.join(from, 'board.json'))) fs.copyFileSync(path.join(from, 'board.json'), path.join(to, 'board.json'));
+      }
+      settings.sharedDir = ''; writeJson('settings.json', settings); lastWriteMs = boardMtime();
+      if (win && !win.isDestroyed()) win.webContents.send('board-reload', 'folder');
+      return { ok: true };
+    } catch (e) { return { ok: false, msg: e.message }; }
+  });
   createWindow();
   applyShortcuts();
+  win.webContents.once('did-finish-load', () => setTimeout(() => {
+    if (settings.sharedDir && !fs.existsSync(settings.sharedDir)) err(L('Sdílená složka s daty není dostupná – používají se data z tohoto počítače. Zkontrolujte OneDrive.', 'The shared data folder is not available – this computer\'s data is used. Please check OneDrive.'));
+    checkExternal();
+  }, 2000));
 });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => app.quit());

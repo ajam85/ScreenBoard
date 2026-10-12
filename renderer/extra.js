@@ -27,21 +27,66 @@ $('#trempty').onclick = () => {
   api.deleteFiles(ALL.trash.flatMap(c => [c.file, c.view].filter(Boolean))); undo.length = 0; ALL.trash = []; persist(); updTrash(); renderTrash();
 };
 
+// ---------- Štítky (seznam se upravuje v Nastavení, u obrázku se jen vybírají) ----------
+const TAG_DEFAULTS = [['bug', '#d6453d'], ['OK', '#2f9e4d'], ['blocker', '#8e1b1b'], ['recept', '#2f5d8a']];
+const TAG_COLORS = ['#d6453d', '#2f9e4d', '#2f5d8a', '#d99a2b', '#7a4fb3', '#1f8a8a', '#77736b'];
+function ensureTags() {   // první spuštění: výchozí štítky + štítky, které už jsou u obrázků použité
+  if (!Array.isArray(ALL.tags)) ALL.tags = TAG_DEFAULTS.map(([name, color]) => ({ name, color }));
+  const used = new Set(), add = c => c && (c.tags || []).forEach(t => used.add(t));
+  ALL.boards.forEach(b => b.cells.forEach(add)); ALL.trash.forEach(add);
+  used.forEach(t => { if (!ALL.tags.some(x => x.name === t)) ALL.tags.push({ name: t, color: '#77736b' }); });
+}
+const tagOf = n => (ALL.tags || []).find(t => t.name === n);
+const inkOn = hex => { const v = parseInt(hex.slice(1), 16); return (((v >> 16) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000) > 150 ? '#111' : '#fff'; };
+const chip = n => { const t = tagOf(n); return `<span class="tg"${t ? ` style="background:${t.color};color:${inkOn(t.color)}"` : ''}>${esc(n)}</span>`; };
+const eachCell = f => { ALL.boards.forEach(b => b.cells.forEach(c => c && f(c))); ALL.trash.forEach(f); };
+
 // ---------- Detail obrázku ----------
-let dcell = null;
+let dcell = null, dsel = new Set();
+function renderTagSel() {
+  $('#dtagsel').innerHTML = ALL.tags.length
+    ? ALL.tags.map(t => `<button type="button" class="tagbtn${dsel.has(t.name) ? ' on' : ''}" data-t="${esc(t.name)}" style="--tc:${t.color};--ti:${inkOn(t.color)}">${esc(t.name)}</button>`).join('')
+    : '<small class="hint2">Zatím nejsou žádné štítky – vytvoř je v Nastavení.</small>';
+}
 function openDetail(c) {
-  dcell = c; $('#dtitle').value = c.title || ''; $('#dnote').value = c.note || ''; $('#dtags').value = (c.tags || []).join(', ');
+  dcell = c; $('#dtitle').value = c.title || ''; $('#dnote').value = c.note || ''; dsel = new Set(c.tags || []); renderTagSel();
   openModal('#detail'); $('#dtitle').focus();
 }
-$('#dq').onclick = e => {
-  const t = e.target.dataset.t; if (!t) return;
-  const v = $('#dtags').value.split(',').map(s => s.trim()).filter(Boolean); if (!v.includes(t)) v.push(t); $('#dtags').value = v.join(', ');
-};
+$('#dtagsel').onclick = e => { const b = e.target.closest('.tagbtn'); if (!b) return; const n = b.dataset.t; if (dsel.has(n)) dsel.delete(n); else dsel.add(n); renderTagSel(); };
+$('#dtagedit').onclick = () => { $('#detail').hidden = true; openModal('#set'); showSec('tags'); };
 $('#dsave').onclick = () => {
   if (!dcell) return; snap();
   dcell.title = $('#dtitle').value.trim(); dcell.note = $('#dnote').value.trim();
-  dcell.tags = [...new Set($('#dtags').value.split(',').map(s => s.trim()).filter(Boolean))];
+  dcell.tags = ALL.tags.map(t => t.name).filter(n => dsel.has(n)).concat([...dsel].filter(n => !tagOf(n)));   // pořadí podle seznamu v Nastavení
   $('#detail').hidden = true; commit();
+};
+
+// ---------- Nastavení: správa štítků ----------
+function renderTagsPane() {
+  const cnt = n => { let k = 0; ALL.boards.forEach(b => b.cells.forEach(c => { if (c && (c.tags || []).includes(n)) k++; })); return k; };
+  $('#taglist').innerHTML = ALL.tags.map((t, i) => `<div class="tagrow" data-i="${i}"><input type="color" data-f="color" value="${t.color}"><input type="text" data-f="name" value="${esc(t.name)}" maxlength="30" placeholder="Název štítku"><span class="cnt">Použito: ${cnt(t.name)}×</span><button class="ghost" data-a="del" title="Smazat štítek">${IC.trash}</button></div>`).join('') || '<p class="sdesc">Zatím nejsou žádné štítky.</p>';
+}
+$('#taglist').addEventListener('change', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const i = +e.target.closest('.tagrow').dataset.i, t = ALL.tags[i];
+  if (f === 'color') { snap(); t.color = e.target.value; commit(); return renderTagsPane(); }
+  const nn = e.target.value.trim();
+  if (!nn) { toast('Název štítku nesmí být prázdný'); return renderTagsPane(); }
+  if (nn !== t.name && ALL.tags.some((x, k) => k !== i && x.name.toLowerCase() === nn.toLowerCase())) { toast('Štítek s tímto názvem už existuje'); return renderTagsPane(); }
+  if (nn === t.name) return;
+  snap(); const old = t.name; eachCell(c => { if (c.tags) c.tags = c.tags.map(x => x === old ? nn : x); }); t.name = nn; commit(); renderTagsPane();
+});
+$('#taglist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a=del]'); if (!b) return;
+  const i = +b.closest('.tagrow').dataset.i, t = ALL.tags[i];
+  if (!confirm(T('Smazat štítek? Bude odebrán ze všech obrázků.'))) return;
+  snap(); eachCell(c => { if (c.tags) c.tags = c.tags.filter(x => x !== t.name); }); ALL.tags.splice(i, 1); commit(); renderTagsPane();
+});
+$('#tagadd').onclick = () => {
+  snap(); const base = LANG() === 'en' ? 'New tag' : 'Nový štítek'; let n = base, k = 2;
+  while (ALL.tags.some(t => t.name === n)) n = base + ' ' + k++;
+  ALL.tags.push({ name: n, color: TAG_COLORS[ALL.tags.length % TAG_COLORS.length] }); commit(); renderTagsPane();
+  const inp = [...document.querySelectorAll('#taglist input[data-f=name]')].pop(); if (inp) { inp.focus(); inp.select(); }
 };
 
 // ---------- Porovnání dvou snímků ----------
@@ -89,7 +134,7 @@ $('#cmprng').oninput = e => { cvals[cmode] = +e.target.value; cmpDraw(); };
 // ---------- Report ----------
 $('#repb').onclick = () => {
   $('#rtitle').value = 'Report – ' + S.name;
-  const html = S.cells.slice(0, N()).map((c, i) => c ? `<label><input type="checkbox" data-i="${i}" checked><img src="${url(c.view || c.file)}"> ${esc(c.title || 'Obrázek ' + (i + 1))}${(c.tags || []).map(t => `<span class="tg">${esc(t)}</span>`).join('')}</label>` : '').join('');
+  const html = S.cells.slice(0, N()).map((c, i) => c ? `<label><input type="checkbox" data-i="${i}" checked><img src="${url(c.view || c.file)}"> ${esc(c.title || 'Obrázek ' + (i + 1))}${(c.tags || []).map(chip).join('')}</label>` : '').join('');
   $('#rlist').innerHTML = html || '<p>Nástěnka je prázdná.</p>';
   openModal('#rep');
 };
@@ -113,6 +158,8 @@ $('#rpdf').onclick = () => doRep('pdf'); $('#rmd').onclick = () => doRep('md'); 
 
 // ---------- Nastavení: levá navigace po částech ----------
 function showSec(id) {
+  if (id === 'data') renderDataPane();
+  if (id === 'tags') renderTagsPane();
   document.querySelectorAll('.snav button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
   document.querySelectorAll('.spane').forEach(p => p.hidden = p.dataset.s !== id);
 }
@@ -128,6 +175,20 @@ document.addEventListener('keydown', async e => {
   if (!(await api.pasteImage())) toast('Ve schránce není žádný obrázek');
 });
 
-// ---------- Pole galerie: vložení ze souboru a ze schránky ----------
-$('#impf').onclick = () => api.importFiles();
-$('#impc').onclick = async () => { if (!(await api.pasteImage())) toast('Ve schránce není žádný obrázek'); };
+// ---------- Nastavení: data a synchronizace ----------
+async function renderDataPane() {
+  const i = await api.dataInfo(), when = i.meta ? new Date(i.meta.at).toLocaleString(LANG() === 'en' ? 'en-GB' : 'cs') : '–';
+  $('#datainfo').innerHTML = `
+    <div class="srow"><div class="sl"><b>Složka s daty</b><small>Tady jsou snímky (složka images) a nástěnka (board.json).</small></div><div class="sc"><input type="text" readonly size="34" value="${esc(i.shared)}" title="${esc(i.shared)}"></div></div>
+    <div class="srow"><div class="sl"><b>Režim</b></div><div class="sc"><span class="badge${i.using ? ' ok' : ''}">${i.using ? 'Sdílená složka' : 'Pouze tento počítač'}</span></div></div>
+    <div class="srow"><div class="sl"><b>Naposledy uloženo</b><small>počítač a čas</small></div><div class="sc">${i.meta ? esc(i.meta.host) + ' · ' + esc(when) : '–'}</div></div>
+    <div class="srow"><div class="sl"><b>Soubory ve složce images</b></div><div class="sc">${i.images}</div></div>
+    ${i.missing ? `<p class="note warn"><span>Nastavená sdílená složka není dostupná, používají se data z tohoto počítače:</span> <code>${esc(i.wanted)}</code></p>` : ''}
+    ${i.others.length ? `<p class="note warn"><span>Ve složce jsou další kopie nástěnky (nejspíš konfliktní kopie OneDrivu nebo záloha):</span> <code>${i.others.map(esc).join(', ')}</code></p>` : ''}`;
+}
+$('#datapick').onclick = async () => { const r = await api.dataPick(); if (!r.ok && r.msg) toast('⚠ ' + r.msg); renderDataPane(); };
+$('#datareset').onclick = async () => {
+  if (!confirm(T('Vrátit se k lokálním datům? Data ze sdílené složky se zkopírují do tohoto počítače a sdílená složka zůstane beze změny.'))) return;
+  const r = await api.dataReset(); if (!r.ok && r.msg) toast('⚠ ' + r.msg); renderDataPane();
+};
+$('#dataopen').onclick = () => api.openData();

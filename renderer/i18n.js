@@ -8,6 +8,29 @@
     'Report z obrázků (PDF / Markdown)': 'Report from images (PDF / Markdown)', 'Report': 'Report', 'Koš': 'Trash',
     'Otevřít složku se snímky': 'Open the screenshots folder', 'Nastavení': 'Settings',
     'Vložit obrázek ze souboru…': 'Add image from file…', 'Vložit obrázek ze schránky (Ctrl+V)': 'Paste image from clipboard (Ctrl+V)',
+    'Šířka pole': 'Cell width', 'Výška pole': 'Cell height',
+    'v pixelech; 0 = automaticky (podle šířky okna)': 'in pixels; 0 = automatic (fits the window width)',
+    'v pixelech; 0 = automaticky (dva řádky vyplní okno). Řádků může být víc, než se vejde do okna – objeví se posuvník a obrázky se nezmenšují.': 'in pixels; 0 = automatic (two rows fill the window). There can be more rows than fit in the window – a scroll bar then appears and the images are not shrunk.',
+    'Vložit sem obrázek ze souboru…': 'Add an image here from a file…', 'Vložit sem obrázek ze schránky': 'Paste an image here from the clipboard',
+    'Štítky': 'Tags', 'Zde se štítky vytvářejí, přejmenovávají, barví a mažou. U obrázku (ikona i) se štítky už jen vybírají kliknutím na ně.': 'Tags are created, renamed, coloured and deleted here. On an image (the i icon) tags are only chosen by clicking them.',
+    'Přidat štítek': 'Add tag', 'Název štítku': 'Tag name', 'Smazat štítek': 'Delete tag', 'Upravit štítky…': 'Edit tags…',
+    'Klikni na štítek pro přidání nebo odebrání. Štítky se upravují v Nastavení.': 'Click a tag to add or remove it. Tags are edited in Settings.',
+    'Zatím nejsou žádné štítky – vytvoř je v Nastavení.': 'There are no tags yet – create them in Settings.', 'Zatím nejsou žádné štítky.': 'There are no tags yet.',
+    'Název štítku nesmí být prázdný': 'The tag name must not be empty', 'Štítek s tímto názvem už existuje': 'A tag with this name already exists',
+    'Smazat štítek? Bude odebrán ze všech obrázků.': 'Delete the tag? It will be removed from all images.',
+    'Data a synchronizace': 'Data and synchronization',
+    'Snímky a nástěnky lze ukládat do sdílené složky (například ve OneDrivu), aby je bylo možné používat na dvou počítačích. Zkratky, monitor, pozice okna a složky pro tlačítka uložení zůstávají na každém počítači zvlášť.':
+      'Screenshots and boards can be stored in a shared folder (for example in OneDrive) so that they can be used on two computers. Shortcuts, the monitor, the window position and the save-button folders stay separate on each computer.',
+    'Složka s daty': 'Data folder', 'Tady jsou snímky (složka images) a nástěnka (board.json).': 'The screenshots (images folder) and the board (board.json) are stored here.',
+    'Režim': 'Mode', 'Sdílená složka': 'Shared folder', 'Pouze tento počítač': 'This computer only', 'Naposledy uloženo': 'Last saved', 'počítač a čas': 'computer and time',
+    'Soubory ve složce images': 'Files in the images folder', 'Změnit složku…': 'Change folder…', 'Použít lokální data': 'Use local data', 'Otevřít složku s daty': 'Open the data folder',
+    'Doporučení: pracujte vždy jen na jednom počítači a před přepnutím počkejte, až OneDrive dokončí synchronizaci. Složku ve OneDrivu nastavte na „Vždy uchovávat v tomto zařízení“, aby se snímky stáhly předem.':
+      'Recommendation: always work on one computer only and, before switching, wait until OneDrive has finished synchronizing. Set the OneDrive folder to “Always keep on this device” so that the screenshots are downloaded in advance.',
+    'Nastavená sdílená složka není dostupná, používají se data z tohoto počítače:': 'The configured shared folder is not available, this computer\'s data is used:',
+    'Ve složce jsou další kopie nástěnky (nejspíš konfliktní kopie OneDrivu nebo záloha):': 'The folder contains other copies of the board (probably OneDrive conflict copies or a backup):',
+    'Vrátit se k lokálním datům? Data ze sdílené složky se zkopírují do tohoto počítače a sdílená složka zůstane beze změny.': 'Return to local data? The data from the shared folder will be copied to this computer and the shared folder stays unchanged.',
+    'Nástěnka byla aktualizována – změna z jiného počítače': 'The board was updated – a change from another computer', 'Nástěnka byla načtena ze zvolené složky': 'The board was loaded from the chosen folder',
+    'Soubor se ještě synchronizuje…': 'The file is still synchronizing…',
     'Smazat nástěnku': 'Delete board', 'Nová nástěnka': 'New board',
     // šipky
     'Popisek (např. ×3)': 'Label (e.g. ×3)', 'Tvar šipky': 'Arrow shape', 'Zamknout šipku': 'Lock arrow', 'Odemknout šipku': 'Unlock arrow',
@@ -20,9 +43,9 @@
     // nastavení
     'Nástěnka': 'Board', 'Snímání': 'Capturing', 'Vzhled a jazyk': 'Appearance and language', 'Ukládání do složek': 'Saving to folders',
     'Tipy a návody': 'Tips and guides', 'Nástroje a nápověda': 'Tools and help',
-    'Platí pro právě otevřenou záložku nástěnky.': 'Applies to the currently open board tab.',
+    'Platí pro právě otevřenou záložku nástěnky. Řádky se přidávají automaticky podle počtu obrázků.': 'Applies to the currently open board tab. Rows are added automatically according to the number of images.',
     'Počet sloupců': 'Number of columns', 'Počet řádků': 'Number of rows', 'Mezera mezi obrázky': 'Gap between images', 'v pixelech': 'in pixels',
-    'Zobrazení obrázku v buňce': 'Image display in a cell', 'Celý obrázek se vejde celý, „Vyplnit" ořízne okraje.': '“Whole image” fits the entire image, “Fill the cell” crops the edges.',
+    'Zobrazení obrázku v buňce': 'Image display in a cell', 'Celý obrázek se vejde celý, „Vyplnit" ořízne okraje; kolečkem myši lze obrázek oddálit, aby byl vidět celý.': '“Whole image” fits the entire image, “Fill the cell” crops the edges; the mouse wheel zooms the image out so that it is shown whole.',
     'Celý obrázek': 'Whole image', 'Vyplnit buňku': 'Fill the cell',
     'Zkratky fungují v celém systému, i když je aplikace schovaná.': 'Shortcuts work system-wide, even when the app is hidden.',
     'Zkratka: celý monitor': 'Shortcut: full monitor', 'Klikni do pole a stiskni novou kombinaci kláves.': 'Click the field and press a new key combination.',
@@ -79,7 +102,7 @@
     'Snímek pro výběr se nepodařilo načíst': 'The image for the selection could not be loaded', 'Složka neexistuje – vyber ji znovu v Nastavení': 'The folder does not exist – choose it again in Settings'
   };
   const RX = [
-    [/^Nástěnka (\d+)$/, 'Board $1'], [/^Složka (\d+)$/, 'Folder $1'], [/^Obrázek (\d+)$/, 'Image $1'], [/^Krok (\d+)$/, 'Step $1'],
+    [/^Nástěnka (\d+)$/, 'Board $1'], [/^Složka (\d+)$/, 'Folder $1'], [/^Obrázek (\d+)$/, 'Image $1'], [/^Ve složce s daty jsou konfliktní kopie nástěnky: (.*) \(viz Nastavení → Data a synchronizace\)$/s, 'Conflicting copies of the board are in the data folder: $1 (see Settings → Data and synchronization)'], [/^Použito: (\d+)×$/, 'Used: $1×'], [/^Krok (\d+)$/, 'Step $1'],
     [/^Tlačítko uložení (\d+)$/, 'Save button $1'], [/^Dvojklik = přejmenovat · Ctrl\+(\d+)$/, 'Double-click = rename · Ctrl+$1'],
     [/^Přesunuto do „(.*)"$/s, m => `Moved to “${m[1]}”`],
     [/^Uloženo \((.*)\): (.*)$/s, m => `Saved (${tr(m[1])}): ${m[2]}`],
