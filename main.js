@@ -3,6 +3,9 @@ const path = require('path'), fs = require('fs');
 // Chromium se na Windows někdy nemůže přesunout/vytvořit složku s mezipamětí (přístup odepřen, běží druhá kopie aplikace).
 // Mezipaměť proto dáváme do dočasné složky a spouštíme jen jednu instanci.
 app.setName('ScreenBoard');
+// Vlastní App User Model ID (Windows): bez něj by se aplikace v hlavním panelu řadila pod obecnou identitu „Electron“.
+// Musí sedět s appId v package.json (build).
+if (process.platform === 'win32') app.setAppUserModelId('com.screenboard.app');
 try {   // přejmenování PrintScreen -> ScreenBoard: převzít snímky a nástěnky ze staré složky
   const oldD = path.join(app.getPath('appData'), 'printscreen', 'data'), newD = path.join(app.getPath('userData'), 'data');
   if (!fs.existsSync(newD) && fs.existsSync(oldD)) fs.cpSync(oldD, newD, { recursive: true });
@@ -71,21 +74,40 @@ function checkExternal() {   // při návratu do okna: změnil nástěnku druhý
   if (o.length && key !== conflictKey) { conflictKey = key; win.webContents.send('board-conflicts', o); }
 }
 
-function createWindow() {
-  const displays = screen.getAllDisplays();
-  const saved = readJson('window.json', null);
-  let b;
-  if (saved && displays.some(d => { const a = d.workArea; return saved.x >= a.x && saved.y >= a.y && saved.x < a.x + a.width && saved.y < a.y + a.height; })) b = saved;
-  else {
-    const d = displays.find(x => x.id !== screen.getPrimaryDisplay().id) || displays[0];
-    b = { x: d.workArea.x + 40, y: d.workArea.y + 40, width: Math.min(1200, d.workArea.width - 80), height: Math.min(800, d.workArea.height - 80) };
+// Je okno (aspoň z poloviny a s pruhem titulku) vidět na některém z připojených monitorů?
+function visibleOnScreens(b) {
+  if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite) || b.width < 100 || b.height < 100) return false;
+  let area = 0, strip = 0;
+  for (const d of screen.getAllDisplays()) {
+    const a = d.workArea;
+    const w = Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x), h = Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y);
+    if (w > 0 && h > 0) area += w * h;
+    if (w > 0 && Math.min(b.y + 40, a.y + a.height) - Math.max(b.y, a.y) > 0) strip = Math.max(strip, w);   // viditelný pruh s titulkem okna
   }
-  win = new BrowserWindow({ ...b, title: 'ScreenBoard', backgroundColor: '#15171c',
+  return area >= 0.5 * b.width * b.height && strip >= 200;
+}
+// Umístí okno na připojený monitor (vedlejší, jinak primární) a zmenší ho, aby se tam vešlo.
+function fitToScreen(b) {
+  const prim = screen.getPrimaryDisplay(), d = screen.getAllDisplays().find(x => x.id !== prim.id) || prim, a = d.workArea;
+  const width = Math.min((b && b.width > 300 && b.width) || 1200, a.width - 40), height = Math.min((b && b.height > 200 && b.height) || 800, a.height - 40);
+  return { x: a.x + Math.round((a.width - width) / 2), y: a.y + Math.round((a.height - height) / 2), width, height };
+}
+function ensureVisible() {   // po odpojení monitoru nebo změně rozložení vrátit okno na viditelné místo
+  if (!win || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+  const b = win.getBounds();
+  if (!visibleOnScreens(b)) { win.setBounds(fitToScreen(b)); log('Okno bylo mimo připojené monitory – přesunuto na viditelné místo'); }
+}
+
+function createWindow() {
+  const saved = readJson('window.json', null);
+  const b = visibleOnScreens(saved) ? saved : fitToScreen(saved);   // uložená pozice může být na monitoru, který už není připojen
+  win = new BrowserWindow({ ...b, title: 'ScreenBoard', backgroundColor: '#15171c', icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true } });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.on('close', () => writeJson('window.json', win.getBounds()));
+  win.on('close', () => writeJson('window.json', win.getNormalBounds()));
   win.on('focus', checkExternal);
+  win.webContents.once('did-finish-load', ensureVisible);
 }
 
 // ---- nastavení a zkratky
@@ -329,6 +351,7 @@ app.whenReady().then(() => {
     } catch (e) { return { ok: false, msg: e.message }; }
   });
   createWindow();
+  screen.on('display-removed', ensureVisible); screen.on('display-metrics-changed', ensureVisible);
   applyShortcuts();
   win.webContents.once('did-finish-load', () => setTimeout(() => {
     if (settings.sharedDir && !fs.existsSync(settings.sharedDir)) err(L('Sdílená složka s daty není dostupná – používají se data z tohoto počítače. Zkontrolujte OneDrive.', 'The shared data folder is not available – this computer\'s data is used. Please check OneDrive.'));

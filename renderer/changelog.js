@@ -1,4 +1,8 @@
 const CHANGELOG = [
+  { v: '0.12.2', items: [
+    'Opraveno: okno aplikace se po odpojení monitoru (nebo na počítači s menším počtem monitorů) mohlo otevřít mimo obrazovku. Aplikace nyní hlídá, zda je okno vidět, a případně ho sama přesune na připojený monitor – při spuštění i za běhu.' ] },
+  { v: '0.12.1', items: [
+    'Nová ikona aplikace (okno, hlavní panel, instalátor, zástupci) a instalační balíček pro Windows (instalátor a přenosná verze).' ] },
   { v: '0.12.0', items: [
     'Data a synchronizace: snímky a nástěnku lze uložit do sdílené složky (např. ve OneDrivu) a používat na dvou počítačích; zkratky, monitor, pozice okna a složky pro uložení zůstávají na každém počítači zvlášť.',
     'Bezpečné ukládání nástěnky (přes dočasný soubor a záloha), načtení změn z druhého počítače při návratu do okna a oznámení konfliktních kopií.',
@@ -67,6 +71,10 @@ const CHANGELOG = [
 ];
 
 const CHANGELOG_EN = [
+  { v: '0.12.2', items: [
+    'Fixed: after a monitor was disconnected (or on a computer with fewer monitors) the app window could open off-screen. The app now checks that the window is visible and, if needed, moves it to a connected monitor by itself – at start-up and while running.' ] },
+  { v: '0.12.1', items: [
+    'New application icon (window, taskbar, installer, shortcuts) and an installation package for Windows (installer and portable version).' ] },
   { v: '0.12.0', items: [
     'Data and synchronization: screenshots and the board can be stored in a shared folder (e.g. in OneDrive) and used on two computers; shortcuts, the monitor, the window position and the save folders stay separate on each computer.',
     'Safe saving of the board (through a temporary file, plus a backup), loading changes from the other computer when you return to the window, and a notice about conflict copies.',
