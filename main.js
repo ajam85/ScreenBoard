@@ -111,7 +111,7 @@ function createWindow() {
 }
 
 // ---- nastavení a zkratky
-const DEFAULTS = { fullKey: 'CommandOrControl+Shift+S', regKey: 'CommandOrControl+Shift+A', monitor: 'auto', theme: 'light', lang: 'cs',
+const DEFAULTS = { fullKey: 'CommandOrControl+Shift+S', regKey: 'CommandOrControl+Shift+A', monitor: 'auto', theme: 'light', iconSize: 'auto', copyShot: true, closeGap: true, showCursor: true, defTool: 'arrow', lang: 'cs',
   saveDirs: [{ name: 'Složka 1', path: '', color: '#2f5d8a' }, { name: 'Složka 2', path: '', color: '#3f8f5b' }] };
 function applyShortcuts() {
   globalShortcut.unregisterAll();
@@ -135,7 +135,158 @@ function pickSource(sources, d) {
   const idx = screen.getAllDisplays().findIndex(x => x.id === d.id);
   return { s: sources[idx] || sources[0], how: 'pořadí' };
 }
+// ---- Kurzor na snímku. desktopCapturer kurzor nezahrnuje, proto se dokresluje ručně.
+// Na Windows běží na pozadí malý PowerShell pomocník, který v okamžiku zkratky zjistí skutečný tvar kurzoru (šipka, ručička, I…).
+// Když pomocník není k dispozici, nakreslí se obyčejná šipka.
+const CUR_PS = String.raw`$ErrorActionPreference = 'Stop'
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+public class CurGrab {
+  [StructLayout(LayoutKind.Sequential)] struct POINT { public int x; public int y; }
+  [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public POINT pt; }
+  [StructLayout(LayoutKind.Sequential)] struct ICONINFO { public bool fIcon; public int xHotspot; public int yHotspot; public IntPtr hbmMask; public IntPtr hbmColor; }
+  [StructLayout(LayoutKind.Sequential)] struct BITMAP { public int bmType; public int bmWidth; public int bmHeight; public int bmWidthBytes; public short bmPlanes; public short bmBitsPixel; public IntPtr bmBits; }
+  [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO ci);
+  [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr h, out ICONINFO ii);
+  [DllImport("user32.dll")] static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr h, int w, int hh, int step, IntPtr br, int flags);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  [DllImport("gdi32.dll")] static extern int GetObject(IntPtr h, int cb, ref BITMAP bm);
+  static byte[] Render(IntPtr hc, int w, int h, int fill) {
+    using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+      using (Graphics g = Graphics.FromImage(bmp)) {
+        g.Clear(Color.FromArgb(255, fill, fill, fill));
+        IntPtr dc = g.GetHdc();
+        try { DrawIconEx(dc, 0, 0, hc, w, h, 0, IntPtr.Zero, 3); } finally { g.ReleaseHdc(dc); }
+      }
+      BitmapData bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+      byte[] r = new byte[w * h * 4];
+      Marshal.Copy(bd.Scan0, r, 0, r.Length);
+      bmp.UnlockBits(bd);
+      return r;
+    }
+  }
+  public static string Grab() {
+    CURSORINFO ci = new CURSORINFO();
+    ci.cbSize = Marshal.SizeOf(typeof(CURSORINFO));
+    if (!GetCursorInfo(ref ci) || (ci.flags & 1) == 0 || ci.hCursor == IntPtr.Zero) return "{\"show\":false}";
+    ICONINFO ii;
+    if (!GetIconInfo(ci.hCursor, out ii)) return "{\"show\":false,\"err\":\"GetIconInfo\"}";
+    try {
+      int w = 0, h = 0;
+      BITMAP bm = new BITMAP();
+      if (ii.hbmColor != IntPtr.Zero && GetObject(ii.hbmColor, Marshal.SizeOf(typeof(BITMAP)), ref bm) != 0) { w = bm.bmWidth; h = bm.bmHeight; }
+      else if (GetObject(ii.hbmMask, Marshal.SizeOf(typeof(BITMAP)), ref bm) != 0) { w = bm.bmWidth; h = bm.bmHeight / 2; }
+      if (w <= 0 || h <= 0 || w > 512 || h > 512) return "{\"show\":false,\"err\":\"size\"}";
+      byte[] onBlack = Render(ci.hCursor, w, h, 0), onWhite = Render(ci.hCursor, w, h, 255);
+      byte[] o = new byte[w * h * 4];
+      for (int i = 0; i < w * h; i++) {
+        int p = i * 4;
+        int diff = ((onWhite[p] - onBlack[p]) + (onWhite[p + 1] - onBlack[p + 1]) + (onWhite[p + 2] - onBlack[p + 2])) / 3;
+        int a = 255 - diff;
+        if (a <= 0) continue;
+        if (a > 255) { o[p + 3] = 255; continue; }
+        for (int k = 0; k < 3; k++) o[p + k] = (byte)Math.Min(255, onBlack[p + k] * 255 / a);
+        o[p + 3] = (byte)a;
+      }
+      return "{\"show\":true,\"hx\":" + ii.xHotspot + ",\"hy\":" + ii.yHotspot + ",\"w\":" + w + ",\"h\":" + h + ",\"bgra\":\"" + Convert.ToBase64String(o) + "\"}";
+    } finally {
+      if (ii.hbmMask != IntPtr.Zero) DeleteObject(ii.hbmMask);
+      if (ii.hbmColor != IntPtr.Zero) DeleteObject(ii.hbmColor);
+    }
+  }
+}
+'@
+[Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
+while ($true) {
+  $l = [Console]::In.ReadLine()
+  if ($null -eq $l) { break }
+  try { $r = [CurGrab]::Grab() } catch { $r = '{"show":false,"err":"' + ($_.Exception.Message -replace '[^A-Za-z0-9 .:_-]', ' ') + '"}' }
+  [Console]::Out.WriteLine($r); [Console]::Out.Flush()
+}
+`;
+let curH = null, curReady = false, curWait = null, curBuf = '';
+function startCursorHelper() {
+  if (process.platform !== 'win32' || curH) return;
+  try {
+    const f = path.join(os.tmpdir(), 'screenboard-cursor.ps1');
+    fs.writeFileSync(f, CUR_PS, 'utf8');
+    const t0 = Date.now();
+    curH = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { windowsHide: true });
+    const h = curH;
+    h.stdout.on('data', d => {
+      curBuf += d.toString('utf8'); let i;
+      while ((i = curBuf.indexOf('\n')) >= 0) {
+        const line = curBuf.slice(0, i).trim(); curBuf = curBuf.slice(i + 1);
+        if (line === 'READY') { curReady = true; log(`Pomocník pro kurzor připraven (${Date.now() - t0} ms)`); }
+        else if (line && curWait) { const w = curWait; curWait = null; w(line); }
+      }
+    });
+    h.stderr.on('data', d => log('Pomocník pro kurzor – chyba: ' + d.toString('utf8').replace(/\s+/g, ' ').slice(0, 300)));
+    const gone = why => { if (curH === h) { curH = null; curReady = false; log('Pomocník pro kurzor skončil: ' + why); if (curWait) { const w = curWait; curWait = null; w(null); } } };
+    h.on('error', e => gone(e.message)); h.on('exit', c => gone('kód ' + c));
+  } catch (e) { log('Pomocník pro kurzor se nespustil: ' + e.message); curH = null; }
+}
+function stopCursorHelper() { try { if (curH) curH.kill(); } catch (e) { } curH = null; curReady = false; }
+function cursorSprite() {   // → { show, hx, hy, w, h, bgra(Buffer) } nebo null (pomocník nedostupný)
+  return new Promise(res => {
+    if (process.platform !== 'win32') return res(null);
+    if (!curH) { startCursorHelper(); return res(null); }
+    if (!curReady) return res(null);
+    const done = line => { clearTimeout(t); try { const j = line && JSON.parse(line); if (j && j.err) log('Kurzor: ' + j.err); if (j && j.show) j.bgra = Buffer.from(j.bgra, 'base64'); res(j); } catch (e) { res(null); } };
+    const t = setTimeout(() => { if (curWait === done) curWait = null; log('Pomocník pro kurzor neodpověděl'); res(null); }, 700);
+    curWait = done; curH.stdin.write('g\n');
+  });
+}
+// img = snímek, d = displej, pt = poloha myši (DIP) v okamžiku zkratky, spr = tvar kurzoru z pomocníka (nebo null → šipka)
+function drawCursor(img, d, pt, spr) {
+  try {
+    if (spr && spr.show === false) { log('Kurzor je skrytý – nedokreslen'); return img; }
+    const p = pt || screen.getCursorScreenPoint(), b = d.bounds;
+    if (p.x < b.x || p.y < b.y || p.x >= b.x + b.width || p.y >= b.y + b.height) { log('Kurzor je mimo snímaný displej – nedokreslen'); return img; }
+    const { width: W, height: H } = img.getSize();
+    const s = W / b.width, cx = (p.x - b.x) * s, cy = (p.y - b.y) * s;
+    const buf = Buffer.from(img.toBitmap());
+    if (spr && spr.show) {   // skutečný kurzor (BGRA, nepředmnožená průhlednost)
+      const sc = W / (d.size.width * (d.scaleFactor || 1)), ox = Math.round(cx - spr.hx * sc), oy = Math.round(cy - spr.hy * sc);
+      const sw = spr.w, sh = spr.h, src = spr.bgra;
+      const tex = (x, y, c) => src[(Math.max(0, Math.min(sh - 1, y)) * sw + Math.max(0, Math.min(sw - 1, x))) * 4 + c];
+      for (let py = oy; py < oy + Math.ceil(sh * sc); py++) for (let px = ox; px < ox + Math.ceil(sw * sc); px++) {
+        if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        const u = (px - ox + .5) / sc - .5, v = (py - oy + .5) / sc - .5, x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+        const smp = c => (tex(x0, y0, c) * (1 - fx) + tex(x0 + 1, y0, c) * fx) * (1 - fy) + (tex(x0, y0 + 1, c) * (1 - fx) + tex(x0 + 1, y0 + 1, c) * fx) * fy;
+        const a = smp(3) / 255; if (a <= 0) continue;
+        const o = (py * W + px) * 4;
+        for (let c = 0; c < 3; c++) buf[o + c] = Math.round(smp(c) * a + buf[o + c] * (1 - a));
+        buf[o + 3] = 255;
+      }
+      return nativeImage.createFromBitmap(buf, { width: W, height: H });
+    }
+    // záloha: obyčejná šipka
+    const poly = [[0, 0], [0, 16.5], [4.2, 12.8], [7, 19], [9.6, 17.9], [6.9, 11.8], [12, 11.8]].map(([x, y]) => [x * s, y * s]);
+    const ow = Math.max(1, 1.2 * s);
+    const inside = (x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const dist = (x, y) => { let m = 1e9; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, ay] = poly[j], [bx, by] = poly[i]; const dx = bx - ax, dy = by - ay; let t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy); t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return m; };
+    const x0 = Math.floor(cx - ow), y0 = Math.floor(cy - ow), x1 = Math.ceil(cx + 12 * s + ow), y1 = Math.ceil(cy + 19 * s + ow), N = 4;
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      let w = 0, k = 0;
+      for (let sy = 0; sy < N; sy++) for (let sx = 0; sx < N; sx++) {
+        const x = px - cx + (sx + .5) / N, y = py - cy + (sy + .5) / N;
+        if (inside(x, y)) w++; else if (dist(x, y) <= ow) k++;
+      }
+      const a = (w + k) / (N * N); if (!a) continue;
+      const col = 255 * w / (w + k), o = (py * W + px) * 4;   // BGRA
+      for (let c = 0; c < 3; c++) buf[o + c] = Math.round(col * a + buf[o + c] * (1 - a));
+      buf[o + 3] = 255;
+    }
+    return nativeImage.createFromBitmap(buf, { width: W, height: H });
+  } catch (e) { log('Dokreslení kurzoru selhalo: ' + e.message); return img; }
+}
 async function grab() {
+  const cursorPt = screen.getCursorScreenPoint(), wantCursor = settings.showCursor !== false, spr = wantCursor ? await cursorSprite() : null;
   const all = screen.getAllDisplays();
   let d = settings.monitor !== 'auto' && all.find(x => String(x.id) === String(settings.monitor));
   if (!d) d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -145,7 +296,7 @@ async function grab() {
     const sources = await desktopCapturer.getSources({ types: ['screen'],
       thumbnailSize: { width: Math.round(d.size.width * sf), height: Math.round(d.size.height * sf) } });
     const { s, how } = pickSource(sources, d);
-    if (s && !s.thumbnail.isEmpty()) { const z = s.thumbnail.getSize(); log(`OK zdroj ${s.id} (${how}), ${z.width}x${z.height}`); return { d, img: s.thumbnail }; }
+    if (s && !s.thumbnail.isEmpty()) { const z = s.thumbnail.getSize(); log(`OK zdroj ${s.id} (${how}), ${z.width}x${z.height}`); return { d, img: wantCursor ? drawCursor(s.thumbnail, d, cursorPt, spr) : s.thumbnail }; }
     log(`Prázdný snímek (zdrojů ${sources.length}, měřítko ${k}, pokus ${t + 1})`);
     await sleep(200);
   }
@@ -157,6 +308,7 @@ function saveShot(img) {
   const name = `shot-${Date.now()}.png`;
   fs.writeFileSync(path.join(imgDir(), name), img.toPNG());
   log('Uloženo ' + name);
+  if (settings.copyShot !== false) { try { putImage(img); log('Snímek zkopírován do schránky'); } catch (e) { log('Kopie do schránky selhala: ' + e.message); } }
   if (win && !win.isDestroyed()) win.webContents.send('shot', name);
 }
 async function captureFull() { const g = await grab(); if (g) saveShot(g.img); }
@@ -182,6 +334,7 @@ app.whenReady().then(() => {
   fs.mkdirSync(localDir(), { recursive: true });
   try { fs.writeFileSync(file('log.txt'), ''); } catch {}
   settings = { ...DEFAULTS, ...readJson('settings.json', {}) };
+  if (settings.showCursor !== false) startCursorHelper();
   try { fs.mkdirSync(imgDir(), { recursive: true }); } catch (e) { log('Složku s obrázky se nepodařilo vytvořit: ' + e.message); }
   ipcMain.on('dir', e => { e.returnValue = imgDir(); });
   ipcMain.handle('load', () => readBoard());
@@ -206,11 +359,25 @@ app.whenReady().then(() => {
     return { text: L.join('\n'), thumbs };
   });
   ipcMain.handle('delete-files', (_, names) => { for (const n of names) { try { fs.unlinkSync(path.join(imgDir(), path.basename(n))); } catch {} } log('Smazáno souborů: ' + names.length); });
+  const GC = ['#2563eb', '#d97706', '#059669', '#9333ea', '#dc2626', '#0891b2'];
+  const lnk = l => `${l.n}. ${l.title}${l.label ? ' (' + l.label + ')' : ''}`;
+  const linkLines = it => { const o = []; if (it.in && it.in.length) o.push(`← ${L('Navazuje na', 'Follows from')}: ${it.in.map(lnk).join('; ')}`); if (it.out && it.out.length) o.push(`→ ${L('Pokračuje na', 'Leads to')}: ${it.out.map(lnk).join('; ')}`); return o; };
+  const groupEdges = (items, g) => items.filter(it => it.group === g).flatMap(it => (it.out || []).map(l => `${it.n} → ${l.n}${l.label ? ' (' + l.label + ')' : ''}`)).join(', ');
   ipcMain.handle('report-pdf', async (_, { title, items }) => {
     try {
       const tg = t => t.map(x => `<span class="tg">${escH(x)}</span>`).join('');
-      const html = `<!doctype html><meta charset="utf-8"><style>body{font:13px sans-serif;margin:0;color:#111}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 4px}img{max-width:100%;border:1px solid #ccc}.tg{background:#e4ecfd;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px}section{break-inside:avoid;margin:0 0 16px}</style><h1>${escH(title)}</h1><p>${new Date().toLocaleString(L('cs', 'en-GB'))}</p>` +
-        items.map(it => `<section><h2>${it.n}. ${escH(it.title)}</h2>${tg(it.tags)}${it.note ? `<p>${escH(it.note).replace(/\n/g, '<br>')}</p>` : ''}<img src="data:image/png;base64,${fs.readFileSync(path.join(imgDir(), path.basename(it.file))).toString('base64')}"></section>`).join('');
+      const html = `<!doctype html><meta charset="utf-8"><style>body{font:13px sans-serif;margin:0;color:#111}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 4px}img{max-width:100%;border:1px solid #ccc}.tg{background:#e4ecfd;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px}section{break-inside:avoid;margin:0 0 16px}.grp{border-left:4px solid;padding-left:10px;margin:0 0 18px}.gh{font-size:12px;font-weight:600;margin:0 0 8px}.gb{color:#fff;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:600;margin-left:6px}.cn{text-align:center;font-size:13px;color:#555;margin:-6px 0 8px}.lk{font-size:12px;color:#333;margin:2px 0}</style><h1>${escH(title)}</h1><p>${new Date().toLocaleString(L('cs', 'en-GB'))}</p>` +
+        (() => {
+          let out = '', cur = 0, prev = null;
+          for (const it of items) {
+            const col = GC[((it.group || 1) - 1) % GC.length];
+            if (it.group !== cur) { if (cur) out += '</div>'; cur = it.group; prev = null; if (cur) out += `<div class="grp" style="border-color:${col}"><div class="gh" style="color:${col}">${L('Propojená skupina', 'Linked group')} ${cur}: ${escH(groupEdges(items, cur))}</div>`; }
+            if (prev && cur) { const fw = (prev.out || []).find(l => l.n === it.n), bw = (it.out || []).find(l => l.n === prev.n); if (fw || bw) out += `<div class="cn">${fw ? '↓' : '↑'} ${escH((fw || bw).label || '')}</div>`; }
+            out += `<section><h2>${it.n}. ${escH(it.title)}${it.group ? `<span class="gb" style="background:${col}">${L('Skupina', 'Group')} ${it.group}</span>` : ''}</h2>${linkLines(it).map(x => `<div class="lk">${escH(x)}</div>`).join('')}${tg(it.tags)}${it.note ? `<p>${escH(it.note).replace(/\\n/g, '<br>')}</p>` : ''}<img src="data:image/png;base64,${fs.readFileSync(path.join(imgDir(), path.basename(it.file))).toString('base64')}"></section>`;
+            prev = it;
+          }
+          return out + (cur ? '</div>' : '');
+        })();
       const tmp = file('report-tmp.html'); fs.writeFileSync(tmp, html);
       const w = new BrowserWindow({ show: false }); await w.loadFile(tmp);
       const pdf = await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true }); w.close();
@@ -225,13 +392,27 @@ app.whenReady().then(() => {
       if (r.canceled || !r.filePaths[0]) return { ok: false };
       const out = path.join(r.filePaths[0], slug(title) + '-' + new Date().toISOString().slice(0, 10)); fs.mkdirSync(out, { recursive: true });
       let md = `# ${title}\n\n_${new Date().toLocaleString(L('cs', 'en-GB'))}_\n\n`;
+      let curG = 0;
       for (const it of items) {
+        if (it.group && it.group !== curG) md += `> **${L('Propojená skupina', 'Linked group')} ${it.group}:** ${groupEdges(items, it.group)}\n\n`;
+        curG = it.group;
         const fn = `${String(it.n).padStart(2, '0')}-${slug(it.title)}.png`;
         fs.copyFileSync(path.join(imgDir(), path.basename(it.file)), path.join(out, fn));
-        md += `## ${it.n}. ${it.title}\n\n` + (it.tags.length ? `${L('Štítky', 'Tags')}: ${it.tags.join(', ')}\n\n` : '') + (it.note ? it.note + '\n\n' : '') + `![${it.title}](${fn})\n\n`;
+        md += `## ${it.n}. ${it.title}\n\n` + (linkLines(it).length ? linkLines(it).map(x => x + '  ').join('\n') + '\n\n' : '') + (it.tags.length ? `${L('Štítky', 'Tags')}: ${it.tags.join(', ')}\n\n` : '') + (it.note ? it.note + '\n\n' : '') + `![${it.title}](${fn})\n\n`;
       }
       fs.writeFileSync(path.join(out, 'report.md'), md); shell.openPath(out); return { ok: true };
     } catch (e) { log('Chyba reportu MD: ' + e.stack); return { ok: false, msg: 'Report se nepodařilo vytvořit: ' + e.message }; }
+  });
+  ipcMain.handle('pick-image-data', async () => {   // editor: obrázek ze souboru pro vložení do snímku
+    const r = await dialog.showOpenDialog(win, { title: L('Vložit obrázek ze souboru', 'Add image from file'), properties: ['openFile'], filters: [{ name: L('Obrázky (PNG, JPG)', 'Images (PNG, JPG)'), extensions: ['png', 'jpg', 'jpeg'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const im = nativeImage.createFromPath(r.filePaths[0]);
+    if (im.isEmpty()) { err(L('Soubor nelze načíst: ', 'Cannot read file: ') + path.basename(r.filePaths[0])); return null; }
+    return 'data:image/png;base64,' + im.toPNG().toString('base64');
+  });
+  ipcMain.handle('clip-image-data', () => {   // editor: obrázek ze schránky pro vložení do snímku
+    const im = clipboard.readImage(); if (im.isEmpty()) return null;
+    return 'data:image/png;base64,' + im.toPNG().toString('base64');
   });
   ipcMain.handle('import-files', async () => {   // ikona složky v galerii: vložit obrázky ze souboru
     const r = await dialog.showOpenDialog(win, { title: L('Vložit obrázek ze souboru', 'Add image from file'), properties: ['openFile', 'multiSelections'], filters: [{ name: L('Obrázky (PNG, JPG)', 'Images (PNG, JPG)'), extensions: ['png', 'jpg', 'jpeg'] }] });
@@ -358,5 +539,5 @@ app.whenReady().then(() => {
     checkExternal();
   }, 2000));
 });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { globalShortcut.unregisterAll(); stopCursorHelper(); });
 app.on('window-all-closed', () => app.quit());

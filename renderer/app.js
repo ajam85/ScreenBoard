@@ -92,7 +92,7 @@ grid.addEventListener('click', e => {
   else if (b.dataset.a === 'max') { b.closest('.cell').classList.toggle('max'); drawArrows(); applyAll(); }
   else if (b.dataset.a === 'lock') { snap(); c.locked = !c.locked; commit(); }
   else if (c.locked) toast('🔒 Obrázek je zamknutý – nejdřív ho odemkni');
-  else { snap(); dropArrows(c.id); toTrash(c); S.cells[i] = null; commit(); toast('Obrázek je v koši', 'Vrátit', doUndo); }
+  else { snap(); dropArrows(c.id); toTrash(c); S.cells[i] = null; closeGap(i); commit(); toast('Obrázek je v koši', 'Vrátit', doUndo); }
 });
 const editCell = c => openEditor(c, (name, ann) => { snap(); c.view = name; c.ann = ann; commit(); });
 grid.addEventListener('dblclick', e => {   // dvojklik na obrázek = rovnou režim úprav (QA)
@@ -254,7 +254,7 @@ tabs.addEventListener('drop', e => {
   const n = T.cols * rowsOf(T); while (T.cells.length < n) T.cells.push(null);
   const k = T.cells.slice(0, n).findIndex(x => !x);
   if (k < 0) { renderTabs(); return toast('Cílová nástěnka je plná'); }
-  snap(); T.cells[k] = c; S.cells[from] = null; dropArrows(c.id); commit();
+  snap(); T.cells[k] = c; S.cells[from] = null; closeGap(from); dropArrows(c.id); commit();
   toast('Přesunuto do „' + T.name + '"');
 });
 document.addEventListener('keydown', e => {
@@ -317,6 +317,11 @@ function showSet() {
   }
   $('#mon').innerHTML = '<option value="auto">Automaticky (kde je kurzor)</option>' + SET.displays.map(d => `<option value="${d.id}">${esc(d.label)}</option>`).join('');
   $('#mon').value = SET.settings.monitor;
+  document.querySelectorAll('#closegap button').forEach(b => b.classList.toggle('on', b.dataset.v === (SET.settings.closeGap === false ? '0' : '1')));
+  document.querySelectorAll('#showcursor button').forEach(b => b.classList.toggle('on', b.dataset.v === (SET.settings.showCursor === false ? '0' : '1')));
+  document.querySelectorAll('#copyshot button').forEach(b => b.classList.toggle('on', b.dataset.v === (SET.settings.copyShot === false ? '0' : '1')));
+  $('#deftool').value = SET.settings.defTool || 'arrow';
+  document.querySelectorAll('#edsize button').forEach(b => b.classList.toggle('on', b.dataset.v === (SET.settings.iconSize || 'auto')));
   document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.v === (SET.settings.theme || 'light'))); applyTheme();
   const en = SET.settings.lang === 'en';
   if (SET.settings.lang !== I18N.lang()) I18N.set(SET.settings.lang);
@@ -326,7 +331,9 @@ function showSet() {
   $('#dirs').innerHTML = (SET.settings.saveDirs || []).map((d, i) => { const col = esc(d.color || '#2f5d8a'); return `<div class="fcard" data-i="${i}"><div class="fh"><span class="pv" style="background:${col}">${IC.save}</span><b>Tlačítko uložení ${i + 1}</b></div><div class="srow"><div class="sl"><b>Název tlačítka</b><small>zobrazí se v popisku tlačítka</small></div><div class="sc"><input type="text" data-f="name" value="${esc(d.name || '')}" placeholder="Název tlačítka" size="22"></div></div><div class="srow"><div class="sl"><b>Složka</b><small>kam se ukládají kopie obrázků</small></div><div class="sc"><input type="text" readonly value="${esc(d.path || '')}" placeholder="(není vybrána)" size="26" title="${esc(d.path || '')}"><button data-a="pick">Vybrat…</button><button data-a="clr" class="ghost" title="Zrušit složku">${IC['circle-x']}</button></div></div><div class="srow"><div class="sl"><b>Barva tlačítka</b></div><div class="sc"><input type="color" data-f="color" value="${col}"></div></div></div>`; }).join('');
   render();
 }
+function applyIconSize() { document.documentElement.dataset.eds = (SET && SET.settings.iconSize) || 'auto'; }
 function applyTheme() {
+  applyIconSize();
   const t = (SET && SET.settings.theme) || 'light';
   document.documentElement.dataset.theme = (t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) ? 'light' : 'dark';
 }
@@ -334,6 +341,11 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyThem
 // přepínač jazyka CZ / EN (záhlaví i Nastavení)
 const setLang = async l => { SET = await api.setSettings({ lang: l }); showSet(); };
 $('#langsel').onclick = e => { const v = e.target.dataset.v; if (v) setLang(v); };
+$('#closegap').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ closeGap: v === '1' }); showSet(); } };
+$('#showcursor').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ showCursor: v === '1' }); showSet(); } };
+$('#copyshot').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ copyShot: v === '1' }); showSet(); } };
+$('#deftool').onchange = async e => { SET = await api.setSettings({ defTool: e.target.value }); showSet(); };
+$('#edsize').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ iconSize: v }); showSet(); } };
 $('#theme').onclick = async e => { const v = e.target.dataset.v; if (v) { SET = await api.setSettings({ theme: v }); showSet(); } };
 // ---------- Ukládání do dvou složek ----------
 function saveBtns() {
@@ -355,6 +367,13 @@ $('#dirs').addEventListener('click', async e => {
 });
 $('#dirs').addEventListener('change', e => { const f = e.target.dataset.f; if (f) setDir(+e.target.closest('.fcard').dataset.i, { [f]: e.target.value }); });
 // ---------- Koš, hledání, popisky ----------
+// po odebrání obrázku se další obrázky posunou na jeho místo (zamknuté zůstávají na svých místech)
+function closeGap(i) {
+  if (SET && SET.settings && SET.settings.closeGap === false) return;
+  const pos = [], cs = [];
+  for (let p = i; p < S.cells.length; p++) { const c = S.cells[p]; if (c && c.locked) continue; pos.push(p); if (c) cs.push(c); }
+  pos.forEach((p, k) => { S.cells[p] = cs[k] || null; });
+}
 function toTrash(c, board) {
   if (!c) return;
   ALL.trash.unshift({ ...c, locked: false, deleted: Date.now(), board: board || S.name });

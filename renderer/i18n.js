@@ -2,6 +2,21 @@
 // Delší bloky (Ovládání, Tipy a návody) mají dvě verze označené data-l="cs" / data-l="en".
 (() => {
   const EN = {
+    // plátno v editoru a velikost ikon
+    'Velikost ikon v editoru': 'Icon size in the editor', 'Automaticky se přizpůsobí výšce okna; lze nastavit napevno.': 'Adapts automatically to the window height; can be fixed.',
+    'Automaticky': 'Automatic', 'Malé': 'Small', 'Střední': 'Medium', 'Velké': 'Large',
+    'Plátno – přidat okraj kolem obrázku (např. pro poznámky)': 'Canvas – add a border around the image (e.g. for notes)',
+    'Plátno – okraj kolem obrázku': 'Canvas – border around the image', 'Nahoře (px)': 'Top (px)', 'Dole (px)': 'Bottom (px)', 'Vlevo (px)': 'Left (px)', 'Vpravo (px)': 'Right (px)',
+    'Všude stejně': 'Same on all sides', 'Místo na poznámky (vpravo)': 'Space for notes (right)', 'Barva:': 'Colour:', 'Použít': 'Apply', 'Bez okraje': 'No border', 'Zavřít': 'Close',
+    'Zkopírovat snímek do schránky': 'Copy the screenshot to the clipboard', 'Po zkratce se snímek uloží na nástěnku a zároveň je připravený k vložení (Ctrl+V) do jiné aplikace.': 'After the shortcut the screenshot is saved to the board and is also ready to paste (Ctrl+V) into another app.', 'Zapnuto': 'On', 'Vypnuto': 'Off',
+    'Zobrazit kurzor myši na snímku': 'Show the mouse cursor in the screenshot', 'Na snímek se dokreslí kurzor ve stejném tvaru (šipka, ručička, textový kurzor…) na místě, kde byl v okamžiku stisku zkratky.': 'The cursor is drawn onto the screenshot in its current shape (arrow, hand, text cursor…) where it was when the shortcut was pressed.',
+    'Výchozí nástroj v editoru': 'Default tool in the editor', 'Tento nástroj bude vybraný po otevření každého snímku. Zvol ten, který používáš nejčastěji.': 'This tool will be selected whenever a screenshot is opened. Choose the one you use most often.',
+    'Zohlednit propojení šipkami – propojené obrázky se v reportu seskupí k sobě a u každého bude uvedeno, na co navazuje': 'Include arrow links – linked images are grouped together in the report and each shows what it follows from',
+    'Vložit obrázek (např. pro porovnání vedle sebe)': 'Insert image (e.g. to compare side by side)', 'Vložit obrázek': 'Insert image', 'Umístění:': 'Placement:',
+    'Vpravo': 'Right', 'Vlevo': 'Left', 'Dole': 'Below', 'Nahoře': 'Above', 'Do obrázku': 'Into the image', 'Ze souboru…': 'From file…', 'Ze schránky': 'From clipboard',
+    'Vpravo, vlevo, dole a nahoře: plátno se rozšíří a vložený obrázek se přizpůsobí velikosti snímku, takže jsou oba obrázky vedle sebe. Do obrázku: vložený obrázek lze nástrojem Výběr přesunout a zvětšit.': 'Right, left, below and above: the canvas grows and the inserted image is fitted to the screenshot, so both images sit side by side. Into the image: the inserted image can be moved and resized with the Select tool.',
+    'Na nástěnce není další obrázek.': 'There is no other image on the board.', 'Ve schránce není obrázek.': 'There is no image in the clipboard.', 'Obrázek se nepodařilo vložit': 'The image could not be inserted',
+    'Po odebrání obrázku zaplnit volné místo': 'Fill the gap after removing an image', 'Když odebereš obrázek, další obrázky za ním se posunou na jeho místo. Zamknuté obrázky zůstávají na svých místech.': 'When you remove an image, the following images move up to take its place. Locked images stay where they are.',
     // horní lišta a záložky
     'Celý monitor': 'Full monitor', 'Výřez oblasti': 'Region capture', 'Oblast': 'Region', 'Zpět': 'Undo',
     'Hledat (název, poznámka, štítek)…': 'Search (title, note, tag)…',
@@ -31,6 +46,7 @@
     'Vrátit se k lokálním datům? Data ze sdílené složky se zkopírují do tohoto počítače a sdílená složka zůstane beze změny.': 'Return to local data? The data from the shared folder will be copied to this computer and the shared folder stays unchanged.',
     'Nástěnka byla aktualizována – změna z jiného počítače': 'The board was updated – a change from another computer', 'Nástěnka byla načtena ze zvolené složky': 'The board was loaded from the chosen folder',
     'Soubor se ještě synchronizuje…': 'The file is still synchronizing…',
+    'Výběr a přesun objektů': 'Select and move objects', 'Smazat vybraný objekt (Delete)': 'Delete the selected object (Delete)',
     'Smazat nástěnku': 'Delete board', 'Nová nástěnka': 'New board',
     // šipky
     'Popisek (např. ×3)': 'Label (e.g. ×3)', 'Tvar šipky': 'Arrow shape', 'Zamknout šipku': 'Lock arrow', 'Odemknout šipku': 'Unlock arrow',

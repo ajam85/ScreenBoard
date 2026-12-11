@@ -1,4 +1,4 @@
-ScreenBoard v0.12.2
+ScreenBoard v0.21.0
 Spusteni ze zdrojovych kodu: npm install, potom npm start
 Sestaveni instalatoru:
   npm run dist          Windows (NSIS instalator + prenosna verze), vystup ve slozce dist

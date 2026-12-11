@@ -1,4 +1,25 @@
 const CHANGELOG = [
+  { v: '0.21.0', items: [
+    'Po odebrání obrázku z nástěnky (do koše i při přesunu na jinou záložku) se další obrázky za ním posunou na uvolněné místo, takže nezůstávají mezery. Zamknuté obrázky zůstávají na svých místech. Lze vypnout v Nastavení → Nástěnka.' ] },
+  { v: '0.20.0', items: [
+    'Editor: nové tlačítko Vložit obrázek – do snímku lze vložit jiný obrázek (z nástěnky, ze souboru nebo ze schránky). Vpravo, vlevo, dole či nahoře se plátno rozšíří a oba obrázky jsou vedle sebe přímo ve výsledném snímku, takže srovnání je zřetelné i pro ostatní. Volba Do obrázku vloží obrázek, který lze nástrojem Výběr přesunout a zvětšit.' ] },
+  { v: '0.19.0', items: [
+    'Report (PDF, Markdown i kopírovaný text) nově zohledňuje propojení obrázků šipkou: propojené obrázky se seskupí k sobě, označí společnou skupinou a barvou a u každého je uvedeno, na co navazuje a kam pokračuje (včetně popisku šipky). Lze vypnout zaškrtnutím v okně reportu.' ] },
+  { v: '0.18.0', items: [
+    'Nastavení → Vzhled a jazyk: nová volba Výchozí nástroj v editoru – vybraný nástroj (např. šipka, obdélník, text) je po otevření snímku hned aktivní, takže si každý nastaví ten, který používá nejčastěji.' ] },
+  { v: '0.17.0', items: [
+    'Kurzor na snímku se nově zobrazuje ve skutečném tvaru (šipka, ručička, textový kurzor…), ne jen jako šipka. Pokud kurzor není k dispozici nebo je skrytý (např. ve hře), nakreslí se šipka, resp. se nedokresluje nic.' ] },
+  { v: '0.16.0', items: [
+    'Na snímku se nově zobrazuje kurzor myši na místě, kde byl v okamžiku stisku klávesové zkratky (celý monitor i výřez). Vypnout to lze v Nastavení → Snímání.' ] },
+  { v: '0.15.0', items: [
+    'Snímek pořízený klávesovou zkratkou (celý monitor i výřez) se nově zároveň zkopíruje do schránky a lze ho hned vložit (Ctrl+V) do jiné aplikace. Vypnout to lze v Nastavení → Snímání.' ] },
+  { v: '0.14.0', items: [
+    'Editor: nové tlačítko Plátno – přidá kolem obrázku okraj (nahoře, dole, vlevo, vpravo) v bílé nebo jiné barvě, např. místo pro poznámky, které by jinak zakrývaly obrázek. Okraj lze kdykoliv změnit nebo odebrat a nakreslené objekty se nehýbou.',
+    'Nastavení → Vzhled: nová volba Velikost ikon v editoru (Automaticky podle výšky okna, Malé, Střední, Velké).' ] },
+  { v: '0.13.0', items: [
+    'Editor: nový nástroj Výběr – nakreslené objekty (text, rámečky, elipsy, šipky, čísla, zvýraznění, rozmazání, pravítko, značky pipety) lze vybrat, přesouvat tažením, měnit za úchyty, přebarvit, zvětšit či zmenšit a smazat (Delete); text se upravuje dvojklikem, šipky na klávesnici posouvají objekt.',
+    'Odebrána ikona gamepadu z horní lišty.',
+    'Ikony i tlačítka v bočním panelu editoru jsou přibližně poloviční.' ] },
   { v: '0.12.2', items: [
     'Opraveno: okno aplikace se po odpojení monitoru (nebo na počítači s menším počtem monitorů) mohlo otevřít mimo obrazovku. Aplikace nyní hlídá, zda je okno vidět, a případně ho sama přesune na připojený monitor – při spuštění i za běhu.' ] },
   { v: '0.12.1', items: [
@@ -71,6 +92,27 @@ const CHANGELOG = [
 ];
 
 const CHANGELOG_EN = [
+  { v: '0.21.0', items: [
+    'After an image is removed from the board (to the bin or moved to another tab) the following images move up into the free slot, so no gaps are left. Locked images stay where they are. This can be turned off in Settings → Board.' ] },
+  { v: '0.20.0', items: [
+    'Editor: new Insert image button – another image (from the board, a file or the clipboard) can be inserted into a screenshot. Right, left, below or above, the canvas grows and both images sit side by side directly in the resulting screenshot, so a comparison is clear to others too. The Into the image option inserts an image you can move and resize with the Select tool.' ] },
+  { v: '0.19.0', items: [
+    'The report (PDF, Markdown and copied text) now takes arrow links between images into account: linked images are grouped together, marked with a shared group and colour, and each shows what it follows from and leads to (including the arrow label). This can be turned off with a checkbox in the report window.' ] },
+  { v: '0.18.0', items: [
+    'Settings → Appearance: new Default tool in the editor option – the chosen tool (e.g. arrow, rectangle, text) is active as soon as a screenshot is opened, so everyone can pick the one they use most.' ] },
+  { v: '0.17.0', items: [
+    'The cursor in the screenshot is now shown in its real shape (arrow, hand, text cursor…), not just as an arrow. If the shape is unavailable a plain arrow is drawn, and if the cursor is hidden (e.g. in a game) nothing is drawn.' ] },
+  { v: '0.16.0', items: [
+    'The mouse cursor is now shown in the screenshot at the position it had when the keyboard shortcut was pressed (full monitor and region). This can be turned off in Settings → Capturing.' ] },
+  { v: '0.15.0', items: [
+    'A screenshot taken with a keyboard shortcut (full monitor and region) is now also copied to the clipboard, ready to paste (Ctrl+V) into another app. This can be turned off in Settings → Capturing.' ] },
+  { v: '0.14.0', items: [
+    'Editor: new Canvas button – adds a border around the image (top, bottom, left, right) in white or another colour, e.g. space for notes that would otherwise cover the image. The border can be changed or removed at any time and drawn objects stay in place.',
+    'Settings → Appearance: new Icon size in the editor option (Automatic by window height, Small, Medium, Large).' ] },
+  { v: '0.13.0', items: [
+    'Editor: a new Select tool – drawn objects (text, frames, ellipses, arrows, numbers, highlights, blur, ruler, pipette marks) can be selected, moved by dragging, resized with handles, recoloured, enlarged or reduced and deleted (Delete); text is edited with a double-click, the arrow keys move the object.',
+    'The gamepad icon was removed from the top bar.',
+    'The icons and buttons in the editor side panel are about half the size.' ] },
   { v: '0.12.2', items: [
     'Fixed: after a monitor was disconnected (or on a computer with fewer monitors) the app window could open off-screen. The app now checks that the window is visible and, if needed, moves it to a connected monitor by itself – at start-up and while running.' ] },
   { v: '0.12.1', items: [

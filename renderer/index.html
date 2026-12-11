@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="style.css"></head>
 <body>
 <header>
-  <span class="logo" data-ic="gamepad-2">ScreenBoard</span>
+  <span class="logo">ScreenBoard</span>
   <button id="cap" title="Celý monitor" data-ic="screen-share"> Celý monitor</button>
   <button id="reg" title="Výřez oblasti" data-ic="crop"> Oblast</button>
   <button id="undo" data-ic="undo-2"> Zpět</button>
@@ -47,6 +47,7 @@
         <div class="srow"><div class="sl"><b>Šířka pole</b><small>v pixelech; 0 = automaticky (podle šířky okna)</small></div><div class="sc"><input id="cw" type="number" min="0" max="2000" step="10"></div></div>
         <div class="srow"><div class="sl"><b>Výška pole</b><small>v pixelech; 0 = automaticky (dva řádky vyplní okno). Řádků může být víc, než se vejde do okna – objeví se posuvník a obrázky se nezmenšují.</small></div><div class="sc"><input id="ch" type="number" min="0" max="2000" step="10"></div></div>
         <div class="srow"><div class="sl"><b>Zobrazení obrázku v buňce</b><small>Celý obrázek se vejde celý, „Vyplnit" ořízne okraje; kolečkem myši lze obrázek oddálit, aby byl vidět celý.</small></div><div class="sc"><select id="fit"><option value="contain">Celý obrázek</option><option value="cover">Vyplnit buňku</option></select></div></div>
+        <div class="srow"><div class="sl"><b>Po odebrání obrázku zaplnit volné místo</b><small>Když odebereš obrázek, další obrázky za ním se posunou na jeho místo. Zamknuté obrázky zůstávají na svých místech.</small></div><div class="sc"><div id="closegap" class="seg"><button data-v="1">Zapnuto</button><button data-v="0">Vypnuto</button></div></div></div>
       </section>
 
       <section class="spane" data-s="capture" hidden>
@@ -54,11 +55,15 @@
         <div class="srow"><div class="sl"><b>Zkratka: celý monitor</b><small>Klikni do pole a stiskni novou kombinaci kláves.</small></div><div class="sc"><input id="kfull" readonly size="22"><span id="sfull"></span></div></div>
         <div class="srow"><div class="sl"><b>Zkratka: výřez oblasti</b><small>Po stisku označ oblast myší. Esc nebo pravé tlačítko zruší.</small></div><div class="sc"><input id="kreg" readonly size="22"><span id="sreg"></span></div></div>
         <div class="srow"><div class="sl"><b>Snímaný monitor</b><small>Automaticky = ten, kde je právě kurzor.</small></div><div class="sc"><select id="mon"></select></div></div>
+        <div class="srow"><div class="sl"><b>Zkopírovat snímek do schránky</b><small>Po zkratce se snímek uloží na nástěnku a zároveň je připravený k vložení (Ctrl+V) do jiné aplikace.</small></div><div class="sc"><div id="copyshot" class="seg"><button data-v="1">Zapnuto</button><button data-v="0">Vypnuto</button></div></div></div>
+        <div class="srow"><div class="sl"><b>Zobrazit kurzor myši na snímku</b><small>Na snímek se dokreslí kurzor ve stejném tvaru (šipka, ručička, textový kurzor…) na místě, kde byl v okamžiku stisku zkratky.</small></div><div class="sc"><div id="showcursor" class="seg"><button data-v="1">Zapnuto</button><button data-v="0">Vypnuto</button></div></div></div>
       </section>
 
       <section class="spane" data-s="look" hidden>
         <h3>Vzhled a jazyk</h3><p class="sdesc">Barevné podání a jazyk celé aplikace.</p>
         <div class="srow"><div class="sl"><b>Motiv</b><small>„Podle systému" se řídí nastavením Windows.</small></div><div class="sc"><div id="theme" class="seg"><button data-v="light" data-ic="sun"> Světlý</button><button data-v="dark" data-ic="moon"> Tmavý</button><button data-v="auto" data-ic="sun-moon"> Podle systému</button></div></div></div>
+        <div class="srow"><div class="sl"><b>Velikost ikon v editoru</b><small>Automaticky se přizpůsobí výšce okna; lze nastavit napevno.</small></div><div class="sc"><div id="edsize" class="seg"><button data-v="auto">Automaticky</button><button data-v="s">Malé</button><button data-v="m">Střední</button><button data-v="l">Velké</button></div></div></div>
+        <div class="srow"><div class="sl"><b>Výchozí nástroj v editoru</b><small>Tento nástroj bude vybraný po otevření každého snímku. Zvol ten, který používáš nejčastěji.</small></div><div class="sc"><select id="deftool"><option value="select">Výběr a přesun objektů</option><option value="arrow">Šipka</option><option value="rect">Obdélník</option><option value="ellipse">Elipsa</option><option value="hl">Zvýraznit</option><option value="num">Číslo</option><option value="text">Text</option><option value="blur">Rozmazat</option><option value="ruler">Pravítko</option></select></div></div>
         <div class="srow"><div class="sl"><b>Jazyk / Language</b><small>Přepne celou aplikaci mezi češtinou a angličtinou.</small></div><div class="sc"><div id="langsel" class="seg"><button data-v="cs">Čeština (CZ)</button><button data-v="en">English (EN)</button></div></div></div>
       </section>
 
@@ -223,9 +228,12 @@
             <tr><th><span class="ic" data-ic="trash"></span></th><td>Smaže obrázek do koše.</td></tr>
             <tr class="sec"><th colspan="2">Editor (QA)</th></tr>
             <tr><th>Horní lišta</th><td>Zpět, Znovu, Kopírovat do schránky (i s úpravami, ještě před uložením) a Velikost. Vpravo ikony Uložit a Zrušit.</td></tr>
+            <tr><th>Výběr objektů</th><td>Nástrojem Výběr (šipka kurzoru) vyberete kliknutím nakreslený objekt (text, rámeček, šipku…), přesunete ho tažením, změníte jeho velikost za úchyty, upravíte barvu a velikost nebo ho smažete klávesou <kbd>Delete</kbd>. Text upravíte dvojklikem, šipky na klávesnici posouvají o 1 px (<kbd>Shift</kbd> = 10 px). Úpravy zůstávají po uložení dál upravitelné.</td></tr>
             <tr><th>Nástroje</th><td>Šipka, Obdélník, Elipsa, Zvýraznit, Číslo, Text, Rozmazat, Pravítko, Pipeta, Ořez.</td></tr>
             <tr><th>Barva a velikost</th><td>Barva platí pro všechny nakreslené prvky i texty. Velikost je posuvník nebo číslo, které lze přepsat.</td></tr>
             <tr><th>Ořez</th><td>Označ oblast a potvrď ji (<kbd>Enter</kbd>) nebo zruš (<kbd>Esc</kbd>). Po potvrzení se zobrazí jen vybraná oblast; &bdquo;Zrušit ořez&ldquo; vrátí celý snímek.</td></tr>
+            <tr><th>Plátno</th><td>Tlačítko se čtvercem a plusem v horní liště přidá kolem obrázku okraj (nahoře, dole, vlevo, vpravo) v bílé nebo jiné barvě – vhodné pro poznámky, které by jinak zakrývaly obrázek. Nakreslené objekty zůstávají na svých místech; okraj lze kdykoliv změnit nebo odebrat.</td></tr>
+            <tr><th>Vložit obrázek</th><td>Tlačítko s obrázkem a plusem v horní liště vloží do snímku jiný obrázek (z nástěnky, ze souboru nebo ze schránky). Při umístění vpravo, vlevo, dole či nahoře se plátno rozšíří a oba obrázky jsou vedle sebe přímo v exportovaném snímku – vhodné pro srovnání, které musí být zřetelné i pro ostatní. Volba Do obrázku vloží obrázek, který lze nástrojem Výběr přesunout a zvětšit.</td></tr>
             <tr><th>Pipeta</th><td>Zjistí barvu a zkopíruje její kód. Se zaškrtnutou volbou &bdquo;Barva do obrázku&ldquo; ji zapíše do snímku značkou + a textem.</td></tr>
             <tr><th><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></th><td>Zpět / znovu. <kbd>Esc</kbd> zavře editor bez uložení.</td></tr>
           </table></div>
@@ -255,9 +263,12 @@
             <tr><th><span class="ic" data-ic="trash"></span></th><td>Moves the image to the trash.</td></tr>
             <tr class="sec"><th colspan="2">Editor (QA)</th></tr>
             <tr><th>Top bar</th><td>Undo, Redo, Copy to clipboard (with edits, before saving) and Size. Save and Cancel icons on the right.</td></tr>
+            <tr><th>Selecting objects</th><td>With the Select tool (cursor arrow) click a drawn object (text, frame, arrow…) to select it, drag it to move it, change its size with the handles, change its colour and size, or delete it with <kbd>Delete</kbd>. Double-click a text to edit it, the arrow keys move it by 1 px (<kbd>Shift</kbd> = 10 px). The edits stay editable after saving.</td></tr>
             <tr><th>Tools</th><td>Arrow, Rectangle, Ellipse, Highlight, Number, Text, Blur, Ruler, Pipette, Crop.</td></tr>
             <tr><th>Colour and size</th><td>The colour applies to all drawn shapes and texts. Size is a slider or a number you can type.</td></tr>
             <tr><th>Crop</th><td>Select an area and confirm it (<kbd>Enter</kbd>) or cancel (<kbd>Esc</kbd>). After confirming, only the selected area is shown; &ldquo;Cancel crop&rdquo; restores the whole image.</td></tr>
+            <tr><th>Canvas</th><td>The square-with-plus button in the top bar adds a border around the image (top, bottom, left, right) in white or another colour – handy for notes that would otherwise cover the image. Drawn objects stay where they are; the border can be changed or removed at any time.</td></tr>
+            <tr><th>Insert image</th><td>The button with an image and a plus in the top bar inserts another image into the screenshot (from the board, a file or the clipboard). With the right, left, below or above placement the canvas grows and both images sit side by side in the exported screenshot – handy for comparisons that must be clear to others too. The Into the image option inserts an image you can move and resize with the Select tool.</td></tr>
             <tr><th>Pipette</th><td>Reads the colour and copies its code. With &ldquo;Colour into image&rdquo; ticked, it writes a + mark and text into the image.</td></tr>
             <tr><th><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></th><td>Undo / redo. <kbd>Esc</kbd> closes the editor without saving.</td></tr>
           </table></div>
@@ -303,6 +314,7 @@
   <div class="mh"><h3>Report z obrázků</h3><button class="ghost mclose">✕</button></div>
   <label class="col">Název reportu <input id="rtitle" maxlength="80"></label>
   <p class="hint2">Pořadí podle nástěnky (zleva doprava, shora dolů). Název, poznámka a štítky se berou z ikony i (informace).</p>
+  <label class="chk"><input type="checkbox" id="rlinks" checked> Zohlednit propojení šipkami – propojené obrázky se v reportu seskupí k sobě a u každého bude uvedeno, na co navazuje</label>
   <div id="rlist"></div>
   <div class="row"><button id="rpdf" class="pri" data-ic="file-text"> Export PDF</button><button id="rmd" data-ic="file-text"> Export Markdown (složka)</button><button id="rtxt" class="ghost">Kopírovat text</button></div>
 </div></div>
@@ -310,10 +322,12 @@
 <div id="ed" hidden>
   <div id="edbar">
     <button id="edundo" class="tipbl" data-tip="Zpět (Ctrl+Z)" data-ic="undo-2"></button><button id="edredo" class="tipbl" data-tip="Znovu (Ctrl+Y)" data-ic="redo-2"></button>
-    <button id="edcopy" class="tipbl" data-tip="Kopírovat obrázek i s úpravami do schránky" data-ic="copy"></button>
+    <button id="edcopy" class="tipbl" data-tip="Kopírovat obrázek i s úpravami do schránky" data-ic="copy"></button><button id="eddel" class="tipbl" data-tip="Smazat vybraný objekt (Delete)" data-ic="trash" hidden></button>
     <label class="sz">Velikost <input id="edw" type="range" min="1" max="40" value="4"><input id="edwn" type="number" min="1" max="40" value="4"></label>
     <label id="edpicklbl" hidden title="Při kliknutí pipetou zapíše do obrázku značku + a text s kódem barvy"><input type="checkbox" id="edpickmk"> Barva do obrázku</label>
     <span id="edcropbar" hidden><span id="edcropinfo"></span><button id="edcropok" class="pri tipb" data-tip="Potvrdit ořez (Enter)" data-ic="circle-check-big"></button><button id="edcropno" class="tipb" data-tip="Zrušit výběr (Esc)" data-ic="circle-x"></button></span>
+    <button id="edcanvasbtn" class="tipb" data-tip="Plátno – přidat okraj kolem obrázku (např. pro poznámky)" data-ic="square-plus"></button>
+    <button id="edinsbtn" class="tipb" data-tip="Vložit obrázek (např. pro porovnání vedle sebe)" data-ic="image-plus"></button>
     <button id="edcropreset" class="tipb" data-tip="Zrušit ořez – vrátit celý snímek" hidden>&#8634;</button>
     <span id="edinfo"></span>
     <span class="sp"></span>
@@ -327,6 +341,27 @@
       <div id="edcols"></div>
     </div>
     <div id="edwrap"><canvas id="edc"></canvas></div>
+  </div>
+  <div id="edins" hidden>
+    <b>Vložit obrázek</b>
+    <div class="pr"><span>Umístění:</span></div>
+    <div id="insplace" class="seg"><button data-v="right" class="on">Vpravo</button><button data-v="left">Vlevo</button><button data-v="below">Dole</button><button data-v="above">Nahoře</button><button data-v="over">Do obrázku</button></div>
+    <small>Vpravo, vlevo, dole a nahoře: plátno se rozšíří a vložený obrázek se přizpůsobí velikosti snímku, takže jsou oba obrázky vedle sebe. Do obrázku: vložený obrázek lze nástrojem Výběr přesunout a zvětšit.</small>
+    <div class="pr"><button id="insfile" class="ghost">Ze souboru…</button><button id="insclip" class="ghost">Ze schránky</button></div>
+    <div id="insgrid"></div>
+    <div class="pr"><button id="insno" class="ghost">Zavřít</button></div>
+  </div>
+  <div id="edpad" hidden>
+    <b>Plátno – okraj kolem obrázku</b>
+    <div class="pg">
+      <label>Nahoře (px)<input type="number" id="padt" min="0" max="5000" value="0"></label>
+      <label>Dole (px)<input type="number" id="padb" min="0" max="5000" value="0"></label>
+      <label>Vlevo (px)<input type="number" id="padl" min="0" max="5000" value="0"></label>
+      <label>Vpravo (px)<input type="number" id="padr" min="0" max="5000" value="0"></label>
+    </div>
+    <div class="pr"><button id="padall" class="ghost">Všude stejně</button><button id="padright" class="ghost">Místo na poznámky (vpravo)</button></div>
+    <div class="pr pcol"><span>Barva:</span><i data-c="#ffffff" class="on" style="background:#fff"></i><i data-c="#000000" style="background:#000"></i><i data-c="#f3f0e6" style="background:#f3f0e6"></i><input type="color" id="padcol" value="#ffffff"></div>
+    <div class="pr"><button id="padok" class="pri">Použít</button><button id="padreset" class="ghost">Bez okraje</button><button id="padno" class="ghost">Zavřít</button></div>
   </div>
   <input id="edtxt" hidden placeholder="Text + Enter">
 </div>

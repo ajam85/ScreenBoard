@@ -1,3 +1,4 @@
+const cellFiles = c => [c.file, c.view, ...((c.ann && c.ann.items) || []).filter(i => i.t === 'img').map(i => i.file)].filter(Boolean);
 // Koš, detail obrázku (název/poznámka/štítky), porovnání snímků, report
 const openModal = s => { $(s).hidden = false; };
 document.addEventListener('click', e => {
@@ -19,12 +20,12 @@ $('#trgrid').onclick = e => {
     if (k < 0) return toast('Aktivní nástěnka je plná – uvolni buňku');
     snap(); const { deleted, board, ...r } = c; r.locked = false; S.cells[k] = r; ALL.trash.splice(i, 1); commit(); renderTrash();
   } else if (confirm(T('Smazat obrázek z disku natrvalo?'))) {
-    api.deleteFiles([c.file, c.view].filter(Boolean)); undo.length = 0; ALL.trash.splice(i, 1); persist(); updTrash(); renderTrash();
+    api.deleteFiles(cellFiles(c)); undo.length = 0; ALL.trash.splice(i, 1); persist(); updTrash(); renderTrash();
   }
 };
 $('#trempty').onclick = () => {
   if (!ALL.trash.length || !confirm(T('Vysypat celý koš? Soubory se smažou z disku natrvalo.'))) return;
-  api.deleteFiles(ALL.trash.flatMap(c => [c.file, c.view].filter(Boolean))); undo.length = 0; ALL.trash = []; persist(); updTrash(); renderTrash();
+  api.deleteFiles(ALL.trash.flatMap(cellFiles)); undo.length = 0; ALL.trash = []; persist(); updTrash(); renderTrash();
 };
 
 // ---------- Štítky (seznam se upravuje v Nastavení, u obrázku se jen vybírají) ----------
@@ -139,15 +140,46 @@ $('#repb').onclick = () => {
   openModal('#rep');
 };
 function repItems() {
-  return [...document.querySelectorAll('#rlist input:checked')].map(x => +x.dataset.i).map((i, n) => {
-    const c = S.cells[i]; return { n: n + 1, title: c.title || (LANG() === 'en' ? 'Step ' : 'Krok ') + (n + 1), note: c.note || '', tags: c.tags || [], file: c.view || c.file };
+  const idx = [...document.querySelectorAll('#rlist input:checked')].map(x => +x.dataset.i), cells = idx.map(i => S.cells[i]);
+  const useL = $('#rlinks') && $('#rlinks').checked, en = LANG() === 'en';
+  const kOf = {}; cells.forEach((c, k) => { kOf[c.id] = k; });
+  const edges = [];   // šipky, jejichž oba konce jsou ve vybraných obrázcích
+  if (useL) for (const a of S.arrows || []) { const f = kOf[a.from], t = kOf[a.to]; if (f !== undefined && t !== undefined && f !== t) edges.push({ f, t, label: (a.label || '').trim() }); }
+  // propojené obrázky se seskupí k sobě (skupina = souvislá množina spojená šipkami)
+  const par = cells.map((_, k) => k), find = k => par[k] === k ? k : (par[k] = find(par[k]));
+  edges.forEach(e => { par[find(e.f)] = find(e.t); });
+  const size = {}; cells.forEach((_, k) => { size[find(k)] = (size[find(k)] || 0) + 1; });
+  const order = [], placed = new Set(), gNo = {}; let g = 0;
+  cells.forEach((_, k) => {
+    if (placed.has(k)) return;
+    const root = find(k);
+    if (size[root] < 2) { order.push(k); placed.add(k); return; }
+    gNo[root] = ++g;
+    cells.forEach((__, m) => { if (find(m) === root && !placed.has(m)) { order.push(m); placed.add(m); } });
+  });
+  const nOf = {}; order.forEach((k, i) => { nOf[k] = i + 1; });
+  const titleOf = k => cells[k].title || (en ? 'Step ' : 'Krok ') + nOf[k];
+  return order.map((k, i) => {
+    const c = cells[k], root = find(k);
+    return {
+      n: i + 1, title: titleOf(k), note: c.note || '', tags: c.tags || [], file: c.view || c.file,
+      group: size[root] >= 2 ? gNo[root] : 0,
+      out: edges.filter(e => e.f === k).map(e => ({ n: nOf[e.t], title: titleOf(e.t), label: e.label })),
+      in: edges.filter(e => e.t === k).map(e => ({ n: nOf[e.f], title: titleOf(e.f), label: e.label }))
+    };
   });
 }
+const repLinkLines = it => {
+  const en = LANG() === 'en', f = l => `${l.n}. ${l.title}${l.label ? ` (${l.label})` : ''}`, o = [];
+  if (it.in.length) o.push(`← ${en ? 'Follows from' : 'Navazuje na'}: ${it.in.map(f).join('; ')}`);
+  if (it.out.length) o.push(`→ ${en ? 'Leads to' : 'Pokračuje na'}: ${it.out.map(f).join('; ')}`);
+  return o;
+};
 async function doRep(kind) {
   const items = repItems(); if (!items.length) return toast('Vyber alespoň jeden obrázek');
   const title = $('#rtitle').value.trim() || 'Report';
   if (kind === 'txt') {
-    const md = `# ${title}\n\n` + items.map(it => `## ${it.n}. ${it.title}\n` + (it.tags.length ? `${LANG() === 'en' ? 'Tags' : 'Štítky'}: ${it.tags.join(', ')}\n` : '') + (it.note ? `${it.note}\n` : '') + `${LANG() === 'en' ? 'Attachment' : 'Příloha'}: ${it.file}\n`).join('\n');
+    const md = `# ${title}\n\n` + items.map(it => `## ${it.n}. ${it.title}\n` + (it.group ? `${LANG() === 'en' ? 'Linked group' : 'Propojená skupina'} ${it.group}\n` : '') + repLinkLines(it).map(x => x + '\n').join('') + (it.tags.length ? `${LANG() === 'en' ? 'Tags' : 'Štítky'}: ${it.tags.join(', ')}\n` : '') + (it.note ? `${it.note}\n` : '') + `${LANG() === 'en' ? 'Attachment' : 'Příloha'}: ${it.file}\n`).join('\n');
     await navigator.clipboard.writeText(md); return toast('Text reportu je ve schránce');
   }
   toast('Připravuji report…');

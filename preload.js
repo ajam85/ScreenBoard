@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('api', {
   onConflicts: cb => ipcRenderer.on('board-conflicts', (_, l) => cb(l)),
   readPng: n => ipcRenderer.invoke('read-png', n),
   writePng: d => ipcRenderer.invoke('write-png', d),
+  pickImageData: () => ipcRenderer.invoke('pick-image-data'),
+  clipImageData: () => ipcRenderer.invoke('clip-image-data'),
   saveAs: n => ipcRenderer.invoke('save-as', n),
   onError: cb => ipcRenderer.on('err', (_, m) => cb(m)),
   onShot: cb => ipcRenderer.on('shot', (_, f) => cb(f))
